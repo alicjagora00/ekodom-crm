@@ -1906,7 +1906,8 @@ function bindMailButton(btn,k){
       if(to)navigator.clipboard?.writeText(to).catch(()=>{});
       const f=await makeFile();if(!f)return;
       if(navigator.canShare({files:[f]})){
-        try{await navigator.share({files:[f],title:m.subject,text:m.body});btn.textContent=label;
+        /* Gmail na Androidzie gubi same \n – nowe linie jako \r\n, żeby zostały akapity */
+        try{await navigator.share({files:[f],title:m.subject,text:m.body.replace(/\n/g,"\r\n")});btn.textContent=label;
           toast(to?"Adres klienta jest skopiowany – wklej go w polu „Do”":"W karcie klienta nie ma e-maila – wpisz go w polu „Do”")}
         catch(e){if(e.name==="AbortError"){btn.textContent=label;return}
           btn.textContent="Udostępnij PDF →";toast("PDF gotowy – dotknij „Udostępnij PDF” i wybierz Gmail")}
