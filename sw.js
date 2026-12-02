@@ -1,6 +1,11 @@
 // EkoDom CRM – obsługa powiadomień na telefonie (Web Push)
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// Android: instalacja jako aplikacja wymaga obsługi żądań (tylko przepuszcza do sieci)
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request));
+});
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: "EkoDom CRM", body: e.data ? e.data.text() : "" }; }

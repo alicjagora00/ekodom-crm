@@ -680,6 +680,7 @@ const $=s=>document.querySelector(s);
 const app=$("#app"),layer=$("#layer");
 function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600)}
 /* ===== Powiadomienia na telefon (Web Push): sw.js + funkcja Supabase „push” + tabela push_subscriptions ===== */
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 const PUSH_OK="serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window&&location.protocol==="https:";
 async function pushState(){
   if(!PUSH_OK)return "brak";
