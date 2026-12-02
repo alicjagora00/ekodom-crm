@@ -1317,7 +1317,10 @@ function openClient(id,smsKind,openForm){
   const editField=(id,key,label,fmt)=>{$(id).onchange=e=>{const v=(fmt?fmt(e.target.value.trim()):e.target.value.trim());
     if(key==="name"&&!v){e.target.value=c.name;toast("Imię i nazwisko nie może być puste");return}
     if(key==="phone"){const d=digits(v);const ex=d.length>=9&&S.clients.find(x=>x.id!==c.id&&digits(x.phone)===d);if(ex)toast("Uwaga: ten numer ma też "+ex.name)}
-    c[key]=key==="city"?(v||"—"):v;log(c,label+": "+(v||"—"));reopen()}};
+    c[key]=key==="city"?(v||"—"):v;log(c,label+": "+(v||"—"));
+    /* e-mail i adresy: zapis bez odświeżania karty – inaczej ginie od razu kliknięty przycisk (np. „+ Umowa”) */
+    if(["email","address","installAddress"].includes(key)){e.target.value=v;save();render();return}
+    reopen()}};
   editField("#cname","name","Imię i nazwisko");
   editField("#cphone","phone","Telefon",fmtPhone);
   editField("#ccity","city","Miejscowość");
@@ -1705,6 +1708,12 @@ function devModel(k){
 function contractDevices(cid){return (S.calcs||[]).filter(k=>k.clientId===cid).map(k=>({model:devModel(k),power:k.power||"",qty:kq(k),unit:k.net,net:kNet(k),indoor:k.indoor||"",outdoor:k.outdoor||""}))}
 function nextContractNo(){const y=TODAY.slice(0,4);const seq=1+Math.max(0,...(S.contracts||[]).filter(k=>(k.number||"").includes("/"+y+"/")).map(k=>k.seq||0));return {seq,number:`KLIMA/${y}/${String(seq).padStart(3,"0")}`}}
 /* okienko przed wygenerowaniem: to, co jest w karcie – wpisane; czego brakuje – podświetlone do uzupełnienia */
+/* adres do umowy = adres z karty + miejscowość z karty (gdy jej w adresie jeszcze nie ma) */
+function fullAddr(c){
+  const a=(c.address||"").trim(), city=c.city&&c.city!=="—"?c.city.trim():"";
+  if(!a)return "";
+  return city&&!a.toLowerCase().includes(city.toLowerCase())?a+" "+city:a;
+}
 function openContractForm(cid){
   const c=client(cid);if(!c)return;
   const devs=contractDevices(cid), mont=nextJobs(cid).find(e=>e.type==="montaz");
@@ -1717,7 +1726,7 @@ function openContractForm(cid){
       <div class="eyebrow">Zamawiający</div>
       <div class="two">${fld("kn","Imię i nazwisko / firma",c.name,{req:1})}${fld("kp","Telefon",fmtPhone(c.phone),{req:1,im:"tel"})}</div>
       <div class="two">${fld("ke","E-mail",c.email,{req:1,im:"email",ph:"np. jan@poczta.pl"})}${fld("ki","PESEL / NIP (opcjonalnie)",c.idNumber)}</div>
-      ${fld("ka","Adres (ulica, nr, kod, miejscowość)",c.address,{req:1,ph:"np. ul. Lipowa 5, 20-001 "+(c.city&&c.city!=="—"?c.city:"Lublin")})}
+      ${fld("ka","Adres (ulica, nr, kod, miejscowość)",fullAddr(c),{req:1,ph:"np. ul. Lipowa 5, 20-001 "+(c.city&&c.city!=="—"?c.city:"Lublin")})}
       ${fld("km","Adres montażu",c.installAddress,{ph:"puste = taki sam jak adres"})}
       <div class="eyebrow">Urządzenia i cena</div>
       ${devs.length?`<ul class="rows kdevs">${devs.map(d=>`<li><div class="row"><div class="main"><div class="t">${d.qty>1?d.qty+" szt. × ":""}${esc(d.model)}${d.power?" · "+esc(d.power):""}</div><div class="s">${d.qty>1?money(d.unit)+"/szt. · razem ":""}${money(d.net)} netto · wew.: ${esc(d.indoor||"—")} · zew.: ${esc(d.outdoor||"—")}</div></div></div></li>`).join("")}</ul>
