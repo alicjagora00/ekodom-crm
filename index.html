@@ -616,7 +616,7 @@ async function loadAll(){
     events:ev.data.map(e=>({id:e.id,date:e.date,time:e.time?e.time.slice(0,5):"",type:e.type,smsKind:e.sms_kind||undefined,title:e.title,who:e.assigned_to||"",clientId:e.client_id||"",note:e.note||"",done:e.done})),
     notes:no.data.map(n=>({id:n.id,who:n.author,text:n.text,date:dateOf(n.created_at),createdAt:n.created_at,pin:n.pinned})),
     calcs:ka.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",key:k.product_key||"",series:k.series||"",model:k.model||"",color:k.color||"",power:k.power||"",
-      catalog:k.catalog_price!=null?+k.catalog_price:null,extra:+k.extra_cost||0,net:+k.net_price||0,indoor:k.indoor_no||"",outdoor:k.outdoor_no||"",note:k.note||"",date:dateOf(k.created_at),createdAt:k.created_at})),
+      catalog:k.catalog_price!=null?+k.catalog_price:null,extra:+k.extra_cost||0,net:+k.net_price||0,qty:+k.qty||1,indoor:k.indoor_no||"",outdoor:k.outdoor_no||"",note:k.note||"",date:dateOf(k.created_at),createdAt:k.created_at})),
     contracts:um.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",number:k.number,seq:k.seq,data:k.data||{},date:dateOf(k.created_at),createdAt:k.created_at}))};
   snap=snapshot(rowsFromState());
 }
@@ -639,7 +639,7 @@ function rowsFromState(){
     out.notes[n.id]={id:n.id,company_id:COMPANY,author:n.who||null,text:n.text,pinned:!!n.pin,created_at:n.createdAt}});
   (S.calcs||[]).forEach(k=>{if(!k.createdAt)k.createdAt=new Date().toISOString();
     out.calculations[k.id]={id:k.id,company_id:COMPANY,client_id:k.clientId||null,author:k.who||null,product_key:k.key||null,series:k.series||null,model:k.model||null,color:k.color||null,power:k.power||null,
-      catalog_price:k.catalog??null,extra_cost:k.extra||0,net_price:k.net,vat:KALK.vat,indoor_no:k.indoor||null,outdoor_no:k.outdoor||null,note:k.note||null,created_at:k.createdAt}});
+      catalog_price:k.catalog??null,extra_cost:k.extra||0,net_price:k.net,qty:kq(k),vat:KALK.vat,indoor_no:k.indoor||null,outdoor_no:k.outdoor||null,note:k.note||null,created_at:k.createdAt}});
   (S.contracts||[]).forEach(k=>{out.contracts[k.id]={id:k.id,company_id:COMPANY,client_id:k.clientId||null,author:k.who||null,number:k.number,seq:k.seq,data:k.data,created_at:k.createdAt}});
   return out;
 }
@@ -1273,7 +1273,7 @@ function openClient(id,smsKind,openForm){
       </div>
       <div class="calcinfo" data-fold="urz"><div class="calchead"><div class="eyebrow">4 · Urządzenia · kalkulacje</div><button type="button" class="btn sm dark" data-newcalc="${c.id}">+ Kalkulator</button></div>
         ${S.calcs.filter(k=>k.clientId===c.id).length?`<ul class="rows">${S.calcs.filter(k=>k.clientId===c.id).map(k=>calcRow(k,true)).join("")}</ul>
-        <div class="kv sum"><span>Razem</span><b>${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+k.net,0))} netto · ${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+k.net,0)*(1+KALK.vat))} brutto</b></div>`:`<p class="hint" style="margin:0">Brak kalkulacji. Kliknij „+ Kalkulator”, wybierz model i cenę – zapisze się przy tym kliencie.</p>`}
+        <div class="kv sum"><span>Razem</span><b>${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+kNet(k),0))} netto · ${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+kNet(k),0)*(1+KALK.vat))} brutto</b></div>`:`<p class="hint" style="margin:0">Brak kalkulacji. Kliknij „+ Kalkulator”, wybierz model i cenę – zapisze się przy tym kliencie.</p>`}
       </div>
       ${(ks=>`<div class="calcinfo" data-fold="umowy"><div class="calchead"><div class="eyebrow">5 · Umowy</div><button type="button" class="btn sm ${["sprzedane","zamontowane"].includes(groupOf(c.stage).id)?"dark":""}" data-newk="${c.id}">+ Umowa</button></div>
         ${ks.length?`<ul class="rows">${ks.map(contractRow).join("")}</ul>`:`<p class="hint" style="margin:0">${["sprzedane","zamontowane"].includes(groupOf(c.stage).id)?"Klient kupił – kliknij „+ Umowa”: dane z karty i kalkulatora wpiszą się same.":"Umowę wygenerujesz, gdy klient zdecyduje się na montaż."}</p>`}</div>`)((S.contracts||[]).filter(k=>k.clientId===c.id).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")))}
@@ -1534,7 +1534,11 @@ function showStatList(kind){
    cenę NETTO wpisuje się ręcznie; BRUTTO = NETTO × (1 + VAT 8%) */
 const KALK={rabat:.5,montaz:600,materialy:300,transport:100,vat:.08,zysk:1000};
 /* cena sprzedaży netto liczy się sama: koszt firmy + 1000 zł zysku na czysto + prowizja (gdy należy się pracownikowi); można ją poprawić ręcznie */
-const calcSale=(k,cid)=>calcCost(k)+KALK.zysk+calcComm(cid);
+/* prowizja 100 zł jest za klienta (nie za sztukę) – przy kilku sztukach rozkłada się na nie po równo */
+const calcSale=(k,cid,n)=>calcCost(k)+KALK.zysk+calcComm(cid)/(n||1);
+/* ilość sztuk w kalkulacji: cena netto i koszt są za 1 szt., razem = × ilość */
+const kq=k=>Math.max(1,Math.round(+k.qty||1));
+const kNet=k=>(k.net||0)*kq(k);
 /* Cennik modeli (Haier, Gree, Rotenso) jest w bazie (app_assets, klucz pricelist) i wczytuje sie dopiero po zalogowaniu - nie ma go w kodzie strony. */
 let HAIER=[];
 const rabatOf=k=>{const p=HAIER.find(x=>x.key===k.key);return p?p.rabat:0}; /* „inny model”: wpisuje się od razu cenę zakupu */
@@ -1548,8 +1552,8 @@ const calcName=k=>{const inList=HAIER.some(p=>p.key===k.key);return [inList?seri
 function calcRow(k,inCard){
   const c=k.clientId?client(k.clientId):null;
   return `<li><div class="row"><button class="rowbtn" data-calc="${k.id}"><div class="main">
-    <div class="t">${esc(calcName(k))}</div>
-    <div class="s"><b>${zl2(k.net)}</b> netto · <b>${zl2(k.net*(1+KALK.vat))}</b> brutto${!inCard&&c?" · "+esc(c.name):""}</div>
+    <div class="t">${kq(k)>1?kq(k)+" szt. × ":""}${esc(calcName(k))}</div>
+    <div class="s">${kq(k)>1?zl2(k.net)+" netto/szt. · razem ":""}<b>${zl2(kNet(k))}</b> netto · <b>${zl2(kNet(k)*(1+KALK.vat))}</b> brutto${!inCard&&c?" · "+esc(c.name):""}</div>
     <div class="meta">${k.indoor?`<span class="pill">wew.: ${esc(k.indoor)}</span>`:""}${k.outdoor?`<span class="pill">zew.: ${esc(k.outdoor)}</span>`:""}<span class="s">${esc(user(k.who).name)} · ${rel(k.date)}</span></div>
   </div></button></div></li>`;
 }
@@ -1565,6 +1569,7 @@ function calcFormHTML(k,fixedClient){
       <option value="">— wybierz model —</option>
       ${groups.map(g=>`<optgroup label="${esc(/^(Gree|Rotenso)/.test(g)?g:"Haier "+g.split(" / ")[0])}">${shown.filter(p=>p.series===g).map(p=>`<option value="${esc(p.key)}" ${k.key===p.key?"selected":""}>${esc(p.power)}${p.color?" · "+esc(p.color):""}</option>`).join("")}</optgroup>`).join("")}
       <option value="__inny" ${isOther?"selected":""}>Inny model – wpiszę ręcznie</option></select></div>
+    <div class="field"><label>Ilość sztuk (ten sam model)</label><div class="qtybox" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn sm" data-k="qminus" aria-label="Mniej">−</button><input data-k="qty" inputmode="numeric" value="${kq(k)}" style="width:4.5em;text-align:center"><button type="button" class="btn sm" data-k="qplus" aria-label="Więcej">+</button></div></div>
     <div class="two" data-other ${isOther?"":"hidden"}>
       <div class="field"><label>Nazwa modelu</label><input data-k="oname" value="${esc(isOther?k.model:"")}" placeholder="np. Gree Pular 3,5 kW"></div>
       <div class="field"><label>Cena zakupu urządzenia netto (zł)</label><input data-k="ocat" inputmode="decimal" value="${isOther&&k.catalog?k.catalog:""}" placeholder="opcjonalnie"></div>
@@ -1573,17 +1578,18 @@ function calcFormHTML(k,fixedClient){
       <div class="kv"><span>Zakup urządzenia (<span data-o="rab">rabat</span>)</span><b data-o="buy">—</b></div>
       <div class="kv"><span>Montaż + materiały + transport</span><b>${zl(KALK.montaz+KALK.materialy+KALK.transport)}</b></div>
       <div class="kv"><span>Dodatkowe koszty netto</span><input data-k="extra" inputmode="decimal" value="${k.extra||""}" placeholder="0"></div>
-      <div class="kv sum"><span>Łączny koszt netto</span><b data-o="cost">—</b></div>
+      <div class="kv sum"><span>Łączny koszt netto (1 szt.)</span><b data-o="cost">—</b></div>
     </div>`:""}
     <div class="calcbox price">
-      <div class="field"><label>Cena sprzedaży NETTO (zł) – liczy się sama, możesz zmienić</label><input data-k="net" inputmode="decimal" class="big" value="${k.net!=null?k.net:""}"><span class="hint">Łączny koszt + ${zl(KALK.zysk)} zysku na czysto (+ prowizja, gdy kontakt pozyskał pracownik)</span></div>
+      <div class="field"><label>Cena sprzedaży NETTO za 1 szt. (zł) – liczy się sama, możesz zmienić</label><input data-k="net" inputmode="decimal" class="big" value="${k.net!=null?k.net:""}"><span class="hint">Łączny koszt + ${zl(KALK.zysk)} zysku na czysto na sztukę (+ prowizja 100 zł za klienta, gdy kontakt pozyskał pracownik)</span></div>
       <div class="kv"><span>VAT 8%</span><b data-o="vat">—</b></div>
-      <div class="kv gross"><span>Cena BRUTTO</span><b data-o="gross">—</b></div>
+      <div class="kv gross"><span>Cena BRUTTO<span data-o="qlab"></span></span><b data-o="gross">—</b></div>
+      <div class="kv sum" data-o="totwrap" hidden><span>Razem za <span data-o="qn"></span> szt.</span><b data-o="tot">—</b></div>
       ${canFin()?`<div class="kv"><span>Prowizja</span><b data-o="comm">—</b></div><div class="kv"><span>Zysk firmy po prowizji</span><b data-o="profit">—</b></div>`:""}
     </div>
     <div class="two">
-      <div class="field"><label>Nr jednostki wewnętrznej</label><input data-k="indoor" value="${esc(k.indoor||"")}" placeholder="numer seryjny"></div>
-      <div class="field"><label>Nr jednostki zewnętrznej</label><input data-k="outdoor" value="${esc(k.outdoor||"")}" placeholder="numer seryjny"></div>
+      <div class="field"><label>Nr jednostki wewnętrznej</label><input data-k="indoor" value="${esc(k.indoor||"")}" placeholder="numer seryjny (kilka – po przecinku)"></div>
+      <div class="field"><label>Nr jednostki zewnętrznej</label><input data-k="outdoor" value="${esc(k.outdoor||"")}" placeholder="numer seryjny (kilka – po przecinku)"></div>
     </div>
     <div class="field"><label>Notatka</label><input data-k="note" value="${esc(k.note||"")}" placeholder="np. pokój dzienny, montaż na balkonie"></div>
     ${canFin()?`<label class="consent" data-applywrap><input type="checkbox" data-k="apply" checked> Wpisz cenę i koszt do finansów klienta (suma jego kalkulacji)</label>`:""}
@@ -1602,17 +1608,23 @@ function bindCalcForm(root,k,done){
     return p?{...p,extra:num(q("extra")?.value)||0}:{key:other?"__inny":"",series:"",model:other?q("oname").value.trim():"",color:"",power:"",catalog:other?num(q("ocat").value):null,extra:num(q("extra")?.value)||0};
   };
   let manual=k.net!=null;
+  const qn=()=>Math.max(1,Math.round(num(q("qty").value)||1));
+  q("qminus").onclick=()=>{q("qty").value=Math.max(1,qn()-1);recalc()};
+  q("qplus").onclick=()=>{q("qty").value=qn()+1;recalc()};
+  q("qty").addEventListener("input",()=>recalc());
   const recalc=()=>{
     const v=q("model").value;f.querySelector("[data-other]").hidden=v!=="__inny";
     const c=cur(), cid=q("client").value;
     /* wybrany model pokazuje pełną nazwę (marka + seria + moc + kolor), reszta listy – krótko */
     [...q("model").options].forEach(op=>{if(!op.dataset.short)op.dataset.short=op.textContent;const p=HAIER.find(x=>x.key===op.value);op.textContent=op.selected&&p?seriesLabel(p.series)+" · "+op.dataset.short:op.dataset.short});
     if(o("buy")){o("rab").textContent=rabatOf(c)?"rabat "+Math.round(rabatOf(c)*100)+"%":"cena zakupu";o("buy").textContent=c.catalog?zl(c.catalog*(1-rabatOf(c))):"—";o("cost").textContent=v?zl(calcCost(c)):"—"}
-    if(!manual)q("net").value=v?String(Math.round(calcSale(c,cid)*100)/100).replace(".",","):"";
+    if(!manual)q("net").value=v?String(Math.round(calcSale(c,cid,qn())*100)/100).replace(".",","):"";
     const net=num(q("net").value);
     o("vat").textContent=net!=null?zl2(net*KALK.vat):"—";
     o("gross").textContent=net!=null?zl2(net*(1+KALK.vat)):"—";
-    if(o("comm")){const cm=calcComm(cid);o("comm").textContent=zl(cm);o("profit").textContent=net!=null&&v?zl(net-calcCost(c)-cm)+` (${Math.round((net-calcCost(c)-cm)/net*100)}%)`:"—"}
+    const n=qn();o("qlab").textContent=n>1?" (1 szt.)":"";o("totwrap").hidden=n<2;o("qn").textContent=n;
+    o("tot").textContent=net!=null?zl2(net*n)+" netto · "+zl2(net*n*(1+KALK.vat))+" brutto":"—";
+    if(o("comm")){const cm=calcComm(cid);o("comm").textContent=zl(cm)+(n>1&&cm?" (za klienta)":"");const pr=net*n-calcCost(c)*n-cm;o("profit").textContent=net!=null&&v?zl(pr)+` (${Math.round(pr/(net*n)*100)}%)`:"—"}
     const aw=f.querySelector("[data-applywrap]");if(aw)aw.hidden=!cid;
   };
   q("model").onchange=()=>{manual=false;recalc()};
@@ -1632,10 +1644,10 @@ function bindCalcForm(root,k,done){
     const prevClient=k.clientId;
     const rec=Object.assign(k.id?S.calcs.find(x=>x.id===k.id)||{}:{id:uid(),who:S.me,date:TODAY,createdAt:new Date().toISOString()},{
       clientId:q("client").value||"",key:c.key,series:c.series,model:c.model,color:c.color,power:c.power,catalog:c.catalog,
-      extra:c.extra||0,net,indoor:q("indoor").value.trim(),outdoor:q("outdoor").value.trim(),note:q("note").value.trim()});
+      extra:c.extra||0,net,qty:qn(),indoor:q("indoor").value.trim(),outdoor:q("outdoor").value.trim(),note:q("note").value.trim()});
     if(!k.id)S.calcs.push(rec);
     const apply=f.querySelector('[data-k="apply"]')?.checked;
-    if(rec.clientId){const cl=client(rec.clientId);if(cl&&["kontakt"].includes(groupOf(cl.stage).id)||cl&&cl.stage==="odebrano")setStage(cl,"wycena");if(cl)log(cl,`Kalkulacja: ${calcName(rec)} – ${zl2(net)} netto / ${zl2(net*(1+KALK.vat))} brutto`+(rec.indoor||rec.outdoor?` · jedn. wew. ${rec.indoor||"—"}, zew. ${rec.outdoor||"—"}`:""));applyCalcToClient(rec.clientId,apply)}
+    if(rec.clientId){const cl=client(rec.clientId);if(cl&&["kontakt"].includes(groupOf(cl.stage).id)||cl&&cl.stage==="odebrano")setStage(cl,"wycena");if(cl)log(cl,`Kalkulacja: ${kq(rec)>1?kq(rec)+" szt. × ":""}${calcName(rec)} – ${zl2(kNet(rec))} netto / ${zl2(kNet(rec)*(1+KALK.vat))} brutto`+(rec.indoor||rec.outdoor?` · jedn. wew. ${rec.indoor||"—"}, zew. ${rec.outdoor||"—"}`:""));applyCalcToClient(rec.clientId,apply)}
     if(prevClient&&prevClient!==rec.clientId)applyCalcToClient(prevClient,apply);
     save();toast(k.id?"Zapisano zmiany":"Kalkulacja zapisana");done&&done("saved",rec)};
   recalc();
@@ -1648,9 +1660,9 @@ function applyCalcToClient(cid,apply){
   const c=client(cid);if(!c)return;
   const ks=S.calcs.filter(x=>x.clientId===cid);
   if(!ks.length)return;
-  c.price=Math.round(ks.reduce((s,x)=>s+x.net,0)*100)/100;
-  c.cost=Math.round(ks.reduce((s,x)=>s+calcCost(x),0)*100)/100;
-  c.qty=ks.length;
+  c.price=Math.round(ks.reduce((s,x)=>s+kNet(x),0)*100)/100;
+  c.cost=Math.round(ks.reduce((s,x)=>s+calcCost(x)*kq(x),0)*100)/100;
+  c.qty=ks.reduce((s,x)=>s+kq(x),0);
 }
 function renderCalc(){
   const edit=ui.calcEdit?S.calcs.find(x=>x.id===ui.calcEdit):null;
@@ -1690,7 +1702,7 @@ function devModel(k){
   const ser=titleCase(p.series.split(" / ")[0]);
   return "Haier "+ser;
 }
-function contractDevices(cid){return (S.calcs||[]).filter(k=>k.clientId===cid).map(k=>({model:devModel(k),power:k.power||"",net:k.net,indoor:k.indoor||"",outdoor:k.outdoor||""}))}
+function contractDevices(cid){return (S.calcs||[]).filter(k=>k.clientId===cid).map(k=>({model:devModel(k),power:k.power||"",qty:kq(k),unit:k.net,net:kNet(k),indoor:k.indoor||"",outdoor:k.outdoor||""}))}
 function nextContractNo(){const y=TODAY.slice(0,4);const seq=1+Math.max(0,...(S.contracts||[]).filter(k=>(k.number||"").includes("/"+y+"/")).map(k=>k.seq||0));return {seq,number:`KLIMA/${y}/${String(seq).padStart(3,"0")}`}}
 /* okienko przed wygenerowaniem: to, co jest w karcie – wpisane; czego brakuje – podświetlone do uzupełnienia */
 function openContractForm(cid){
@@ -1708,7 +1720,7 @@ function openContractForm(cid){
       ${fld("ka","Adres (ulica, nr, kod, miejscowość)",c.address,{req:1,ph:"np. ul. Lipowa 5, 20-001 "+(c.city&&c.city!=="—"?c.city:"Lublin")})}
       ${fld("km","Adres montażu",c.installAddress,{ph:"puste = taki sam jak adres"})}
       <div class="eyebrow">Urządzenia i cena</div>
-      ${devs.length?`<ul class="rows kdevs">${devs.map(d=>`<li><div class="row"><div class="main"><div class="t">${esc(d.model)}${d.power?" · "+esc(d.power):""}</div><div class="s">${money(d.net)} netto · wew.: ${esc(d.indoor||"—")} · zew.: ${esc(d.outdoor||"—")}</div></div></div></li>`).join("")}</ul>
+      ${devs.length?`<ul class="rows kdevs">${devs.map(d=>`<li><div class="row"><div class="main"><div class="t">${d.qty>1?d.qty+" szt. × ":""}${esc(d.model)}${d.power?" · "+esc(d.power):""}</div><div class="s">${d.qty>1?money(d.unit)+"/szt. · razem ":""}${money(d.net)} netto · wew.: ${esc(d.indoor||"—")} · zew.: ${esc(d.outdoor||"—")}</div></div></div></li>`).join("")}</ul>
         <p class="hint" style="margin:0">Z kalkulatora w karcie klienta. Zmienić? Popraw kalkulację i wygeneruj umowę jeszcze raz.</p>`
       :`<div class="alert">Brak urządzeń z kalkulatora – wpisz ręcznie (albo zamknij i dodaj kalkulację w karcie klienta).</div>
         <div class="two">${fld("kdm","Marka i model urządzenia","",{req:1})}${fld("kdp","Moc / liczba jednostek","",{ph:"np. 3,5 kW · 1 szt."})}</div>
@@ -1745,7 +1757,7 @@ function openContractForm(cid){
 /* treść umowy – 7 stron jak we wzorze */
 function contractHTML(d){
   const ms=[...new Set(d.devices.map(x=>x.model).filter(Boolean))].join(", ");
-  const pw=Object.entries(d.devices.reduce((a,x)=>{const p=x.power||"—";a[p]=(a[p]||0)+1;return a},{})).map(([p,n])=>`${p} × ${n} szt.`).join(", ");
+  const pw=Object.entries(d.devices.reduce((a,x)=>{const p=x.power||"—";a[p]=(a[p]||0)+(x.qty||1);return a},{})).map(([p,n])=>`${p} × ${n} szt.`).join(", ");
   const ser=key=>{const v=d.devices.map(x=>x[key]).filter(Boolean);return v.length?esc(v.join("; ")):dots("",60)};
   const head=`<div class="runhead">EkoDomProjekt Klima · Umowa sprzedaży, dostawy i montażu klimatyzacji · nr ${esc(d.number)}</div>`;
   const foot=n=>`<div class="foot">${DOC_FIRM.name} | ${DOC_FIRM.email} | tel. ${DOC_FIRM.phone} | Strona ${n}</div>`;
@@ -1811,7 +1823,7 @@ function contractHTML(d){
 <section class="page">${head}<h2>Załącznik nr 1 - Formularz zamówienia</h2>
   <table><tr><td>Numer zamówienia</td><td>${esc(d.number)}</td></tr><tr><td>Data zamówienia</td><td>${dots(d.date)}</td></tr><tr><td>Zamawiający</td><td>${esc(d.name)}</td></tr>
   <tr><td>Adres montażu</td><td>${dots(d.install)}<br>Telefon: ${dots(d.phone,16)} e-mail: ${dots(d.email,24)}</td></tr>
-  <tr><td>Urządzenie / model</td><td>${d.devices.map(x=>`${esc(x.model)}${x.power?" · "+esc(x.power):""}${d.devices.length>1?" – "+money(x.net)+" netto":""}`).join("<br>")}</td></tr>
+  <tr><td>Urządzenie / model</td><td>${d.devices.map(x=>`${esc(x.model)}${x.power?" · "+esc(x.power):""}${(x.qty||1)>1?" · "+x.qty+" szt. × "+money(x.unit)+" netto":""}${d.devices.length>1||(x.qty||1)>1?" – "+money(x.net)+" netto":""}`).join("<br>")}</td></tr>
   <tr><td>Cena</td><td>${money(d.net)} netto + 8% VAT (${money(d.vat)}) = ${money(d.gross)} brutto</td></tr>
   <tr><td>Zaliczka</td><td>${money(d.advance)} brutto</td></tr><tr><td>Planowany termin montażu</td><td>${dots(d.term)}</td></tr>
   <tr><td>Prace dodatkowe / uwagi</td><td>${d.notes?esc(d.notes)+"<br>":""}Pozostało do zapłaty po zakończeniu prac: ${money(d.rest)} brutto</td></tr></table>${foot(5)}</section>
