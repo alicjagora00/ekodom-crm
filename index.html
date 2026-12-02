@@ -1903,14 +1903,12 @@ function bindMailButton(btn,k){
   btn.onclick=async()=>{
     const m=contractMail(k), to=k.data.email||"";
     if(phone){
-      /* Gmail na Androidzie skleja akapity w udostępnionym tekście – treść idzie przez schowek (wklejona zachowuje akapity).
-         Najpierw adres, potem treść: w schowku klawiatury (Gboard) są oba, na wierzchu treść. */
-      const cb=navigator.clipboard;
-      if(cb){if(to)await cb.writeText(to).catch(()=>{});await cb.writeText(m.body).catch(()=>{})}
+      /* Gmail na Androidzie skleja akapity w udostępnionym tekście (sprawdzone 2.12.2026) – Alicja woli tak niż wklejanie ze schowka */
+      if(to)navigator.clipboard?.writeText(to).catch(()=>{});
       const f=await makeFile();if(!f)return;
       if(navigator.canShare({files:[f]})){
-        try{await navigator.share({files:[f],title:m.subject});btn.textContent=label;
-          toast("Treść maila jest w schowku – przytrzymaj palec w treści i wklej."+(to?" Adres klienta: "+to:" Wpisz e-mail klienta w polu „Do”."),12000)}
+        try{await navigator.share({files:[f],title:m.subject,text:m.body});btn.textContent=label;
+          toast(to?"Adres klienta jest skopiowany – wklej go w polu „Do”":"W karcie klienta nie ma e-maila – wpisz go w polu „Do”")}
         catch(e){if(e.name==="AbortError"){btn.textContent=label;return}
           btn.textContent="Udostępnij PDF →";toast("PDF gotowy – dotknij „Udostępnij PDF” i wybierz Gmail")}
         return}
