@@ -1539,7 +1539,7 @@ function showStatList(kind){
 /* ---------- KALKULATOR KLIMATYZACJI (modele i zasady z „Kalkulator_EkoDomProjekt crm.xlsx”) ---------- */
 /* zakup = katalog × (1 − rabat); koszt = zakup + montaż + materiały + transport + dodatkowe;
    cenę NETTO wpisuje się ręcznie; BRUTTO = NETTO × (1 + VAT 8%) */
-const KALK={rabat:.5,montaz:600,materialy:300,transport:100,vat:.08,zysk:1000};
+const KALK={rabat:.5,montaz:1100,materialy:300,transport:100,/* razem 1500 zł (Alicja 2.12.2026, wcześniej 1000) */vat:.08,zysk:1000};
 /* cena sprzedaży netto liczy się sama: koszt firmy + 1000 zł zysku na czysto + prowizja (gdy należy się pracownikowi); można ją poprawić ręcznie */
 /* prowizja 100 zł jest za klienta (nie za sztukę) – przy kilku sztukach rozkłada się na nie po równo */
 const calcSale=(k,cid,n)=>calcCost(k)+KALK.zysk+calcComm(cid)/(n||1);
