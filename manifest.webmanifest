@@ -1,0 +1,12 @@
+{
+  "name": "EkoDom CRM",
+  "short_name": "EkoDom CRM",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0F3424",
+  "theme_color": "#0F3424",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
