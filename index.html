@@ -105,6 +105,8 @@ button{cursor:pointer}
 
 /* Plakietki */
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 8px;white-space:nowrap;background:var(--sage);color:var(--ink-soft)}
+.pill.whopill{cursor:pointer;text-transform:none;letter-spacing:0;font-size:12px;padding:2px 8px 2px 6px;border:1px solid var(--line);background:var(--card)}
+.pill.whopill select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0;margin:0;cursor:pointer;width:auto;min-height:0;height:auto;box-shadow:none}
 .pill.src{background:var(--gold-soft);color:var(--gold)}
 .pill.late{background:var(--bad-bg);color:var(--bad)}
 .pill.ok{background:var(--ok-bg);color:var(--ok)}
@@ -166,6 +168,11 @@ a.brand:hover .capsule{box-shadow:0 0 0 2px rgba(201,162,76,.6)}
 .gtab .count{margin-left:4px}
 .gtab.on .count{background:rgba(255,255,255,.22);color:#fff}
 .mlist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+[data-fold]>:first-child{cursor:pointer;user-select:none}
+[data-fold] .chev{margin-left:auto;font-size:14px;letter-spacing:0;transition:transform .2s}
+[data-fold].shut .chev{transform:rotate(-90deg)}
+[data-fold].shut>:not(:first-child):not(.fold-keep){display:none}
+.calchead .eyebrow{flex:1}
 .stepbox{border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
 .stepbox .inline-form{margin:0}
 .stagebox{border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
@@ -378,6 +385,15 @@ body.locked .bnav,body.locked .fab,body.locked .footer{display:none}
 @media (max-width:760px){
   body{font-size:15px}
   .nav,.top .btn-gold,.who span{display:none}
+  body{overflow-x:clip}
+  .top .wrap{gap:8px}
+  .top .brand{flex-shrink:1;gap:8px}
+  .brand small{display:none}
+  .brand b{font-size:16px}
+  .who{gap:4px;flex-shrink:0}
+  .who .btn.sm{padding:4px 8px;font-size:12px}
+  #pwbtn{font-size:0}#pwbtn::before{content:"Hasło";font-size:12px}
+  .bnav button{overflow:hidden;letter-spacing:-.01em}
   .head h1{font-size:25px}
   .head{padding-block:18px 12px}
   .stat{flex-basis:45%;border-bottom:1px solid var(--line)}
@@ -1124,19 +1140,21 @@ function newClient(){
     S.clients.push(c);save();close();render();toast("Dodano: "+c.name);openClient(c.id)});
 }
 
+let FOLD={},KEEPFOLD=false;
 function openClient(id,smsKind,openForm){
+  if(!KEEPFOLD)FOLD={};KEEPFOLD=false;
   const c=client(id);if(!c)return;
   const evs=S.events.filter(e=>e.clientId===id).sort((a,b)=>a.date.localeCompare(b.date));
   const sc=openLayer(`<aside class="drawer" role="dialog" aria-label="Karta klienta">
     <div class="mhead"><div style="min-width:0"><div class="eyebrow">${esc(c.product)} · ${esc(c.city)}</div><h2>${esc(c.name)}</h2>
-      <div class="meta"><span class="sub s-${groupOf(c.stage).id}">${groupOf(c.stage).name} · ${SUBNAME[c.stage]||stageName(c.stage)}</span><span class="pill src">${esc(c.source)}</span>${c.attempts?`<span class="pill warn">nie odebrał ×${c.attempts}</span>`:""}${(ds=>ds>=3?`<span class="pill">ostatni kontakt ${ds} dni temu</span>`:"")(daysSilent(c))}</div></div>
+      <div class="meta"><span class="sub s-${groupOf(c.stage).id}">${groupOf(c.stage).name} · ${SUBNAME[c.stage]||stageName(c.stage)}</span><span class="pill src">${esc(c.source)}</span>${c.attempts?`<span class="pill warn">nie odebrał ×${c.attempts}</span>`:""}${(ds=>ds>=3?`<span class="pill">ostatni kontakt ${ds} dni temu</span>`:"")(daysSilent(c))}<label class="pill whopill" title="Opiekun – kliknij, aby zmienić">${whoDot(c.assigned)}<select id="cwho" aria-label="Opiekun">${optList(USERS,c.assigned)}</select><span aria-hidden="true">▾</span></label></div></div>
       <div class="mhact"><button type="button" class="btn sm danger-out" id="cdel">Usuń</button><button class="x" data-close aria-label="Zamknij">×</button></div></div>
     <div class="mbody">
       <div class="phone-line"><span class="num">${esc(fmtPhone(c.phone))}</span>
         <a class="btn dark" href="tel:+48${digits(c.phone)}" data-call="${c.id}">Zadzwoń</a><button class="btn sm" id="cp">Kopiuj</button></div>
-      <div class="contactbox">
+      <div class="contactbox" data-fold="dane">
         <div class="eyebrow">1 · Dane klienta</div>
-        ${(()=>{const miss=[!c.name||c.name==="Lead z Facebooka"?"imię i nazwisko":"",!digits(c.phone)?"telefon":"",!c.city||c.city==="—"?"miejscowość":"",!c.term?"termin":""].filter(Boolean);return miss.length?`<div class="alert">Uzupełnij: <b>${miss.join(", ")}</b></div>`:""})()}
+        ${(()=>{const miss=[!c.name||c.name==="Lead z Facebooka"?"imię i nazwisko":"",!digits(c.phone)?"telefon":"",!c.city||c.city==="—"?"miejscowość":"",!c.term?"termin":""].filter(Boolean);return miss.length?`<div class="alert fold-keep">Uzupełnij: <b>${miss.join(", ")}</b></div>`:""})()}
         <div class="two">
           <div class="field"><label for="cname">Imię i nazwisko</label><input id="cname" value="${esc(c.name)}" autocomplete="off"></div>
           <div class="field"><label for="cphone">Telefon</label><input id="cphone" inputmode="tel" value="${esc(fmtPhone(c.phone))}" autocomplete="off"></div>
@@ -1150,6 +1168,10 @@ function openClient(id,smsKind,openForm){
           <div class="field"><label for="caddr">Adres (ulica, nr, kod)</label><input id="caddr" value="${esc(c.address||"")}" placeholder="do umowy"></div>
         </div>
         <div class="field"><label for="cinst">Adres montażu (jeśli inny)</label><input id="cinst" value="${esc(c.installAddress||"")}" placeholder="puste = taki sam jak adres"></div>
+        <div class="two">
+          <div class="field"><label for="cprod">Usługa</label><select id="cprod">${optList(PRODUCTS,c.product)}</select></div>
+          <div class="field"><label for="creg">Obszar</label><select id="creg">${optList(REGIONS,c.region||"lub")}</select></div>
+        </div>
         <div class="field"><label for="cacq">Kto pozyskał kontakt</label><select id="cacq"><option value="">—</option>${acqOptions(c.acquired)}</select></div>
         ${TERM_LIST}
       </div>
@@ -1158,10 +1180,10 @@ function openClient(id,smsKind,openForm){
       ${nextJobs(id).map(e=>`<div class="jobbox"><div class="eyebrow">${e.type==="montaz"?"Umówiony montaż":ETYPES[e.type]}</div>
         <b>${DOW[parse(e.date).getDay()]}, ${human(e.date)}${e.time?" · godz. "+e.time:""}</b>
         <div class="s">${whoDot(e.who)} ${esc(user(e.who).name)}${e.note?" · "+esc(e.note):""}</div></div>`).join("")}
-      ${(cg=>`<div class="stagebox"><div class="eyebrow">2 · Etap – kliknij, a karta sama przejdzie do właściwej kolumny</div>
+      ${(cg=>`<div class="stagebox" data-fold="etap"><div class="eyebrow">2 · Etap – kliknij, a karta sama przejdzie do właściwej kolumny</div>
         <div class="gtabs">${GROUPS.map(g=>`<button type="button" class="gtab ${g.id===cg.id?"on":""}" data-sg="${g.id}">${g.name}</button>`).join("")}</div>
         <div class="chips">${cg.stages.map(s=>`<button type="button" class="chip" data-st="${s}" aria-pressed="${c.stage===s}">${SUBNAME[s]}</button>`).join("")}</div></div>`)(groupOf(c.stage))}
-      <div class="stepbox"><div class="eyebrow">3 · Po telefonie – wybierz, co się wydarzyło</div>
+      <div class="stepbox" data-fold="tel"><div class="eyebrow">3 · Po telefonie – wybierz, co się wydarzyło</div>
       <div class="quick">
         <button class="btn" data-q="nie"><b>Nie odebrał</b><span>+1 próba, przypomnę jutro${groupOf(c.stage).id==="kontakt"?" · zostaje w „Do kontaktu”":""}</span></button>
         <button class="btn" data-q="rozmowa"><b>Rozmawialiśmy</b><span>Notatka z rozmowy${groupOf(c.stage).id==="kontakt"?" · przejdzie do „W rozmowach”":""}</span></button>
@@ -1195,20 +1217,13 @@ function openClient(id,smsKind,openForm){
         <div class="field"><label for="tnote">Uwagi dla ekipy</label><input id="tnote" placeholder="np. 3 piętro, jednostka na balkonie"></div>
         <button class="btn dark" type="submit">Wpisz do kalendarza</button></form>
       </div>
-      <div class="calcinfo"><div class="calchead"><div class="eyebrow">4 · Urządzenia · kalkulacje</div><button type="button" class="btn sm dark" data-newcalc="${c.id}">+ Kalkulator</button></div>
+      <div class="calcinfo" data-fold="urz"><div class="calchead"><div class="eyebrow">4 · Urządzenia · kalkulacje</div><button type="button" class="btn sm dark" data-newcalc="${c.id}">+ Kalkulator</button></div>
         ${S.calcs.filter(k=>k.clientId===c.id).length?`<ul class="rows">${S.calcs.filter(k=>k.clientId===c.id).map(k=>calcRow(k,true)).join("")}</ul>
         <div class="kv sum"><span>Razem</span><b>${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+k.net,0))} netto · ${zl2(S.calcs.filter(k=>k.clientId===c.id).reduce((s,k)=>s+k.net,0)*(1+KALK.vat))} brutto</b></div>`:`<p class="hint" style="margin:0">Brak kalkulacji. Kliknij „+ Kalkulator”, wybierz model i cenę – zapisze się przy tym kliencie.</p>`}
       </div>
-      ${(ks=>`<div class="calcinfo"><div class="calchead"><div class="eyebrow">5 · Umowy</div><button type="button" class="btn sm ${["sprzedane","zamontowane"].includes(groupOf(c.stage).id)?"dark":""}" data-newk="${c.id}">+ Umowa</button></div>
+      ${(ks=>`<div class="calcinfo" data-fold="umowy"><div class="calchead"><div class="eyebrow">5 · Umowy</div><button type="button" class="btn sm ${["sprzedane","zamontowane"].includes(groupOf(c.stage).id)?"dark":""}" data-newk="${c.id}">+ Umowa</button></div>
         ${ks.length?`<ul class="rows">${ks.map(contractRow).join("")}</ul>`:`<p class="hint" style="margin:0">${["sprzedane","zamontowane"].includes(groupOf(c.stage).id)?"Klient kupił – kliknij „+ Umowa”: dane z karty i kalkulatora wpiszą się same.":"Umowę wygenerujesz, gdy klient zdecyduje się na montaż."}</p>`}</div>`)((S.contracts||[]).filter(k=>k.clientId===c.id).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")))}
-      <div class="two">
-        <div class="field"><label for="cwho">Opiekun</label><select id="cwho">${optList(USERS,c.assigned)}</select></div>
-      </div>
-      <div class="two">
-        <div class="field"><label for="cprod">Usługa</label><select id="cprod">${optList(PRODUCTS,c.product)}</select></div>
-        <div class="field"><label for="creg">Obszar</label><select id="creg">${optList(REGIONS,c.region||"lub")}</select></div>
-      </div>
-      ${canFin()?`<div class="finbox"><div class="eyebrow">Finanse · niewidoczne dla montera</div>
+      ${canFin()?`<div class="finbox" data-fold="fin"><div class="eyebrow">Finanse · niewidoczne dla montera</div>
         <div class="two"><div class="field"><label for="fprice">Cena netto (zł)</label><input id="fprice" inputmode="decimal" value="${c.price??""}"></div>
         <div class="field"><label for="fcost">Koszt netto (zł)</label><input id="fcost" inputmode="decimal" value="${c.cost??""}"></div></div>
         <div class="two"><div class="field"><label for="fqty">Ilość sztuk</label><input id="fqty" inputmode="numeric" value="${c.qty||1}"></div>
@@ -1219,7 +1234,7 @@ function openClient(id,smsKind,openForm){
       ${evs.length?`<div class="field"><label>W kalendarzu</label><ul class="rows panel">${evs.map(e=>evRow(e,{date:true})).join("")}</ul></div>`:""}
       <div class="field"><label>Historia</label><ul class="hist">${c.history.slice().reverse().map(h=>`<li style="--c:${user(h.who).c}"><div>${esc(h.text)}</div><div class="w">${user(h.who).name} · ${rel(h.d)}</div></li>`).join("")}</ul></div>
     </div></aside>`);
-  const reopen=()=>{save();render();openClient(id)};
+  const reopen=()=>{save();render();KEEPFOLD=true;openClient(id)};
   $("#cdel").onclick=()=>{close();clientMenu(id);const d=document.getElementById("cmDel");if(d)d.click()};
   $("#cp").onclick=()=>{navigator.clipboard?.writeText(digits(c.phone)).then(()=>toast("Numer skopiowany"),()=>toast("Zaznacz numer i skopiuj ręcznie"))};
   sc.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{
@@ -1286,6 +1301,13 @@ function openClient(id,smsKind,openForm){
     S.events.filter(x=>x.clientId===c.id&&x.type==="sms"&&!x.done&&(x.smsKind===kind||kind==="wlasny"&&!x.smsKind)).forEach(x=>x.done=true);
     toast("Zapisane w historii: SMS – "+tpl.name);reopen()};
   pickTpl(smsKind&&SMS_TPL[smsKind]?smsKind:(c.stage==="zamontowane"?"opinia":c.stage==="montaz"?"montaz":"wlasny"));
+  {const fs=FOLD;
+   const DEF={dane:1,etap:1,tel:1,fin:1};
+   sc.querySelectorAll("[data-fold]").forEach(box=>{const k=box.dataset.fold,h=box.firstElementChild,eb=box.querySelector(".eyebrow");
+     if(eb)eb.insertAdjacentHTML("beforeend",'<span class="chev" aria-hidden="true">▾</span>');
+     const shut=(k in fs)?fs[k]:!!DEF[k];box.classList.toggle("shut",shut&&!(k==="tel"&&(smsKind||openForm)));
+     h.title="Kliknij, aby zwinąć / rozwinąć";
+     h.onclick=ev=>{if(ev.target.closest("button,a,input,select"))return;const s=box.classList.toggle("shut");fs[k]=s}})}
   if(smsKind){$("#f-sms").classList.add("on");$("#f-sms").scrollIntoView({block:"center"})}
   if(openForm==="montaz"){const ch=sc.querySelector('#ttype [data-v="montaz"]');if(ch)ch.click();$("#f-termin").classList.add("on");$("#f-termin").scrollIntoView({block:"center"});$("#tdate").focus()}
 }
@@ -1456,7 +1478,9 @@ function showStatList(kind){
 /* ---------- KALKULATOR KLIMATYZACJI (modele i zasady z „Kalkulator_EkoDomProjekt crm.xlsx”) ---------- */
 /* zakup = katalog × (1 − rabat); koszt = zakup + montaż + materiały + transport + dodatkowe;
    cenę NETTO wpisuje się ręcznie; BRUTTO = NETTO × (1 + VAT 8%) */
-const KALK={rabat:.5,montaz:600,materialy:300,transport:100,vat:.08};
+const KALK={rabat:.5,montaz:600,materialy:300,transport:100,vat:.08,zysk:1000};
+/* cena sprzedaży netto liczy się sama: koszt firmy + 1000 zł zysku na czysto + prowizja (gdy należy się pracownikowi); można ją poprawić ręcznie */
+const calcSale=(k,cid)=>calcCost(k)+KALK.zysk+calcComm(cid);
 /* Cennik modeli (Haier, Gree, Rotenso) jest w bazie (app_assets, klucz pricelist) i wczytuje sie dopiero po zalogowaniu - nie ma go w kodzie strony. */
 let HAIER=[];
 const rabatOf=k=>{const p=HAIER.find(x=>x.key===k.key);return p?p.rabat:0}; /* „inny model”: wpisuje się od razu cenę zakupu */
@@ -1465,7 +1489,8 @@ const zl2=n=>n==null||isNaN(n)?"—":n.toLocaleString("pl-PL",{minimumFractionDi
 const calcCost=k=>(k.catalog?k.catalog*(1-rabatOf(k)):0)+KALK.montaz+KALK.materialy+KALK.transport+(k.extra||0);
 /* prowizja w kalkulatorze: ta sama zasada co w CRM – 100 zł, gdy kontakt pozyskał pracownik (bez klienta: gdy liczy pracownik) */
 const calcComm=clientId=>{const c=clientId?client(clientId):null;return (c?user(c.acquired).r:user(S.me).r)==="employee"?COMMISSION_PER_MONTAZ:0};
-const calcName=k=>[k.series&&k.series!==k.model?k.series:"",k.power,k.model].filter(Boolean).join(" · ")+(k.color?" ("+k.color+")":"");
+const seriesLabel=s=>/^(Gree|Rotenso)/.test(s)?s:"Haier "+s.split(" / ")[0];
+const calcName=k=>{const inList=HAIER.some(p=>p.key===k.key);return [inList?seriesLabel(k.series):(k.series&&k.series!==k.model?k.series:""),k.power,inList?"":k.model].filter(Boolean).join(" · ")+(k.color?" ("+k.color+")":"")};
 function calcRow(k,inCard){
   const c=k.clientId?client(k.clientId):null;
   return `<li><div class="row"><button class="rowbtn" data-calc="${k.id}"><div class="main">
@@ -1484,7 +1509,7 @@ function calcFormHTML(k,fixedClient){
     ${fixedClient?`<input type="hidden" data-k="client" value="${esc(fixedClient)}">`:`<div class="field"><label>Klient (opcjonalnie)</label><select data-k="client"><option value="">— bez klienta —</option>${clients.map(c=>`<option value="${c.id}" ${k.clientId===c.id?"selected":""}>${esc(c.name)}${c.city&&c.city!=="—"?" – "+esc(c.city):""}</option>`).join("")}</select></div>`}
     <div class="field"><label>Model klimatyzatora</label><select data-k="model">
       <option value="">— wybierz model —</option>
-      ${groups.map(g=>`<optgroup label="${esc(/^(Gree|Rotenso)/.test(g)?g:"Haier "+g.split(" / ")[0])}">${shown.filter(p=>p.series===g).map(p=>`<option value="${esc(p.key)}" ${k.key===p.key?"selected":""}>${esc(p.power)} · ${esc(p.model)}${p.color?" · "+esc(p.color):""}</option>`).join("")}</optgroup>`).join("")}
+      ${groups.map(g=>`<optgroup label="${esc(/^(Gree|Rotenso)/.test(g)?g:"Haier "+g.split(" / ")[0])}">${shown.filter(p=>p.series===g).map(p=>`<option value="${esc(p.key)}" ${k.key===p.key?"selected":""}>${esc(p.power)}${p.color?" · "+esc(p.color):""}</option>`).join("")}</optgroup>`).join("")}
       <option value="__inny" ${isOther?"selected":""}>Inny model – wpiszę ręcznie</option></select></div>
     <div class="two" data-other ${isOther?"":"hidden"}>
       <div class="field"><label>Nazwa modelu</label><input data-k="oname" value="${esc(isOther?k.model:"")}" placeholder="np. Gree Pular 3,5 kW"></div>
@@ -1497,7 +1522,7 @@ function calcFormHTML(k,fixedClient){
       <div class="kv sum"><span>Łączny koszt netto</span><b data-o="cost">—</b></div>
     </div>`:""}
     <div class="calcbox price">
-      <div class="field"><label>Cena sprzedaży NETTO (zł) – wpisz cenę</label><input data-k="net" inputmode="decimal" class="big" value="${k.net!=null?k.net:""}"></div>
+      <div class="field"><label>Cena sprzedaży NETTO (zł) – liczy się sama, możesz zmienić</label><input data-k="net" inputmode="decimal" class="big" value="${k.net!=null?k.net:""}"><span class="hint">Łączny koszt + ${zl(KALK.zysk)} zysku na czysto (+ prowizja, gdy kontakt pozyskał pracownik)</span></div>
       <div class="kv"><span>VAT 8%</span><b data-o="vat">—</b></div>
       <div class="kv gross"><span>Cena BRUTTO</span><b data-o="gross">—</b></div>
       ${canFin()?`<div class="kv"><span>Prowizja</span><b data-o="comm">—</b></div><div class="kv"><span>Zysk firmy po prowizji</span><b data-o="profit">—</b></div>`:""}
@@ -1522,17 +1547,22 @@ function bindCalcForm(root,k,done){
     const other=v==="__inny";
     return p?{...p,extra:num(q("extra")?.value)||0}:{key:other?"__inny":"",series:"",model:other?q("oname").value.trim():"",color:"",power:"",catalog:other?num(q("ocat").value):null,extra:num(q("extra")?.value)||0};
   };
+  let manual=k.net!=null;
   const recalc=()=>{
     const v=q("model").value;f.querySelector("[data-other]").hidden=v!=="__inny";
     const c=cur(), cid=q("client").value;
+    /* wybrany model pokazuje pełną nazwę (marka + seria + moc + kolor), reszta listy – krótko */
+    [...q("model").options].forEach(op=>{if(!op.dataset.short)op.dataset.short=op.textContent;const p=HAIER.find(x=>x.key===op.value);op.textContent=op.selected&&p?seriesLabel(p.series)+" · "+op.dataset.short:op.dataset.short});
     if(o("buy")){o("rab").textContent=rabatOf(c)?"rabat "+Math.round(rabatOf(c)*100)+"%":"cena zakupu";o("buy").textContent=c.catalog?zl(c.catalog*(1-rabatOf(c))):"—";o("cost").textContent=v?zl(calcCost(c)):"—"}
+    if(!manual)q("net").value=v?String(Math.round(calcSale(c,cid)*100)/100).replace(".",","):"";
     const net=num(q("net").value);
     o("vat").textContent=net!=null?zl2(net*KALK.vat):"—";
     o("gross").textContent=net!=null?zl2(net*(1+KALK.vat)):"—";
     if(o("comm")){const cm=calcComm(cid);o("comm").textContent=zl(cm);o("profit").textContent=net!=null&&v?zl(net-calcCost(c)-cm)+` (${Math.round((net-calcCost(c)-cm)/net*100)}%)`:"—"}
     const aw=f.querySelector("[data-applywrap]");if(aw)aw.hidden=!cid;
   };
-  q("model").onchange=recalc;
+  q("model").onchange=()=>{manual=false;recalc()};
+  q("net").addEventListener("input",()=>{manual=q("net").value.trim()!==""});
   ["client","extra","ocat","oname"].forEach(n=>{const el=q(n);if(el)el.addEventListener(el.tagName==="SELECT"?"change":"input",recalc)});
   q("net").addEventListener("input",recalc);
   q("reset").onclick=()=>done&&done("reset");
