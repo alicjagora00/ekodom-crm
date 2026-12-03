@@ -1045,7 +1045,7 @@ function ccardHTML(c){
   const kcount=(S.calcs||[]).filter(k=>k.clientId===c.id).length;
   return `<button class="ccard" draggable="true" data-open="${c.id}" data-drag="${c.id}">
       <div class="ctop"><span class="sub s-${g.id}">${SUBNAME[c.stage]||stageName(c.stage)}</span>${extra.join("")}</div>
-      <div class="t">${esc(c.name)}</div><div class="ph">${esc(fmtPhone(c.phone))||"brak telefonu"}</div><div class="s">${esc(c.city)}${c.term?" · termin: "+esc(c.term):""}</div>${c.acquired?`<div class="s">pozyskał: ${esc(acqName(c.acquired))}</div>`:""}
+      <div class="t">${esc(c.name)}</div><div class="ph">${esc(fmtPhone(c.phone))||"brak telefonu"}</div><div class="s">${esc(c.city)}${c.term?" · termin: "+esc(c.term):""}</div>${c.acquired?`<div class="s">pozyskał: ${esc(acqName(c.acquired))}</div>`:""}${c.created?`<div class="s">pozyskany: ${c.created.split("-").reverse().join(".")}</div>`:""}
       <div class="meta"><span class="pill src">${esc(c.source)}</span>${whoDot(c.assigned)}<span class="s">${user(c.assigned).name}</span>${canFin()&&c.price?`<span class="pill">${zl(c.price)}</span>`:""}${kcount?`<span class="pill">${kcount} ${kcount===1?"urządzenie":"urządz."}</span>`:""}${c.check?`<span class="pill warn">sprawdź</span>`:""}</div>${job?`<div class="jobpill">${ETYPES[job.type]}: ${human(job.date)}${job.time?" · "+job.time:""}</div>`:""}</button>`;
 }
 function setStage(c,st){
@@ -1230,7 +1230,7 @@ function openClient(id,smsKind,openForm){
           <div class="field"><label for="cprod">Usługa</label><select id="cprod">${optList(PRODUCTS,c.product)}</select></div>
           <div class="field"><label for="creg">Obszar</label><select id="creg">${optList(REGIONS,c.region||"lub")}</select></div>
         </div>
-        <div class="field"><label for="cacq">Kto pozyskał kontakt</label><select id="cacq"><option value="">—</option>${acqOptions(c.acquired)}</select></div>
+        <div class="field"><label for="cacq">Kto pozyskał kontakt</label><select id="cacq"><option value="">—</option>${acqOptions(c.acquired)}</select>${c.created?`<span class="hint">Data pozyskania kontaktu: ${c.created.split("-").reverse().join(".")}</span>`:""}</div>
         ${TERM_LIST}
       </div>
       ${c.check?`<div class="alert"><b>Do sprawdzenia po imporcie z Excela:</b> ${esc(c.check)} <button class="btn sm" id="checkok">Sprawdzone</button></div>`:""}
@@ -1546,7 +1546,7 @@ const calcSale=(k,cid,n)=>calcCost(k)+KALK.zysk+calcComm(cid)/(n||1);
 /* ilość sztuk w kalkulacji: cena netto i koszt są za 1 szt., razem = × ilość */
 const kq=k=>Math.max(1,Math.round(+k.qty||1));
 const kNet=k=>(k.net||0)*kq(k);
-/* Cennik modeli (Haier, Gree, Rotenso) jest w bazie (app_assets, klucz pricelist) i wczytuje sie dopiero po zalogowaniu - nie ma go w kodzie strony. */
+/* Cennik modeli (Haier, Gree, Rotenso, Kaisai) jest w bazie (app_assets, klucz pricelist) i wczytuje sie dopiero po zalogowaniu - nie ma go w kodzie strony. */
 let HAIER=[];
 const rabatOf=k=>{const p=HAIER.find(x=>x.key===k.key);return p?p.rabat:0}; /* „inny model”: wpisuje się od razu cenę zakupu */
 const num=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return isNaN(n)?null:n};
@@ -1554,7 +1554,7 @@ const zl2=n=>n==null||isNaN(n)?"—":n.toLocaleString("pl-PL",{minimumFractionDi
 const calcCost=k=>(k.catalog?k.catalog*(1-rabatOf(k)):0)+KALK.montaz+KALK.materialy+KALK.transport+(k.extra||0);
 /* prowizja w kalkulatorze: ta sama zasada co w CRM – 100 zł, gdy kontakt pozyskał pracownik (bez klienta: gdy liczy pracownik) */
 const calcComm=clientId=>{const c=clientId?client(clientId):null;return (c?user(c.acquired).r:user(S.me).r)==="employee"?COMMISSION_PER_MONTAZ:0};
-const seriesLabel=s=>/^(Gree|Rotenso)/.test(s)?s:"Haier "+s.split(" / ")[0];
+const seriesLabel=s=>/^(Gree|Rotenso|Kaisai)/.test(s)?s:"Haier "+s.split(" / ")[0];
 const calcName=k=>{const inList=HAIER.some(p=>p.key===k.key);return [inList?seriesLabel(k.series):(k.series&&k.series!==k.model?k.series:""),k.power,inList?"":k.model].filter(Boolean).join(" · ")+(k.color?" ("+k.color+")":"")};
 function calcRow(k,inCard){
   const c=k.clientId?client(k.clientId):null;
@@ -1574,7 +1574,7 @@ function calcFormHTML(k,fixedClient){
     ${fixedClient?`<input type="hidden" data-k="client" value="${esc(fixedClient)}">`:`<div class="field"><label>Klient (opcjonalnie)</label><select data-k="client"><option value="">— bez klienta —</option>${clients.map(c=>`<option value="${c.id}" ${k.clientId===c.id?"selected":""}>${esc(c.name)}${c.city&&c.city!=="—"?" – "+esc(c.city):""}</option>`).join("")}</select></div>`}
     <div class="field"><label>Model klimatyzatora</label><select data-k="model">
       <option value="">— wybierz model —</option>
-      ${groups.map(g=>`<optgroup label="${esc(/^(Gree|Rotenso)/.test(g)?g:"Haier "+g.split(" / ")[0])}">${shown.filter(p=>p.series===g).map(p=>`<option value="${esc(p.key)}" ${k.key===p.key?"selected":""}>${esc(p.power)}${p.color?" · "+esc(p.color):""}</option>`).join("")}</optgroup>`).join("")}
+      ${groups.map(g=>`<optgroup label="${esc(/^(Gree|Rotenso|Kaisai)/.test(g)?g:"Haier "+g.split(" / ")[0])}">${shown.filter(p=>p.series===g).map(p=>`<option value="${esc(p.key)}" ${k.key===p.key?"selected":""}>${esc(p.power)}${p.color?" · "+esc(p.color):""}</option>`).join("")}</optgroup>`).join("")}
       <option value="__inny" ${isOther?"selected":""}>Inny model – wpiszę ręcznie</option></select></div>
     <div class="field"><label>Ilość sztuk (ten sam model)</label><div class="qtybox" style="display:flex;gap:6px;align-items:center"><button type="button" class="btn sm" data-k="qminus" aria-label="Mniej">−</button><input data-k="qty" inputmode="numeric" value="${kq(k)}" style="width:4.5em;text-align:center"><button type="button" class="btn sm" data-k="qplus" aria-label="Więcej">+</button></div></div>
     <div class="two" data-other ${isOther?"":"hidden"}>
@@ -1676,7 +1676,7 @@ function renderCalc(){
   const k=edit||{clientId:ui.calcClient||""};
   const list=S.calcs.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
   app.innerHTML=`
-  <div class="head"><div><div class="eyebrow">Haier · Gree · Rotenso · VAT 8%</div><h1>Kalkulator</h1></div>
+  <div class="head"><div><div class="eyebrow">Haier · Gree · Rotenso · Kaisai · VAT 8%</div><h1>Kalkulator</h1></div>
     <span class="hint">Wybierz model i wpisz cenę netto – brutto z VAT 8% policzy się samo.</span></div>
   <div class="grid3 grid2 calcgrid">
     <section class="panel"><header><h2>${edit?"Edycja kalkulacji":"Nowa kalkulacja"}</h2></header><div class="pad">${calcFormHTML(k)}</div></section>
