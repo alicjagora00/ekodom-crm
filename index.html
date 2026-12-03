@@ -839,11 +839,11 @@ function renderToday(){
   const me=S.me;
   const toCall=S.clients.filter(c=>CALL_NEW.includes(c.stage)).sort((a,b)=>a.created<b.created?1:-1);
   const retry=S.clients.filter(c=>CALL_RETRY.includes(c.stage));
-  const todays=S.events.filter(e=>e.date===TODAY).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const todays=S.events.filter(e=>e.date===TODAY&&!e.done).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   const overdue=S.events.filter(e=>e.date<TODAY&&!e.done&&e.type!=="notatka");
   const reminders=[...overdue,...todays.filter(e=>["przypomnienie","telefon","sms"].includes(e.type))];
   const jobs=todays.filter(e=>["montaz","ogledziny","notatka","przeglad"].includes(e.type));
-  const week=S.events.filter(e=>e.type==="montaz"&&e.date>=TODAY&&e.date<=addDays(TODAY,7)).length;
+  const week=S.events.filter(e=>e.type==="montaz"&&!e.done&&e.date>=TODAY&&e.date<=addDays(TODAY,7)).length;
   const monthNew=S.clients.filter(c=>c.created.slice(0,7)===TODAY.slice(0,7)).length;
   const callsToday=callLog().filter(x=>x.d===TODAY);
   const pinned=S.notes.filter(n=>n.pin).sort((a,b)=>a.date<b.date?1:-1);
@@ -867,7 +867,7 @@ function renderToday(){
     <section class="panel"><header><h2>Dziś w terenie</h2><button class="btn sm" data-view-go="kalendarz">Kalendarz</button></header>
       <ul class="rows">${jobs.map(e=>evRow(e)).join("")||`<li class="empty">Dziś brak montaży i oględzin.</li>`}</ul>
       <header style="border-top:1px solid var(--line)"><h2>Najbliższe montaże</h2></header>
-      <ul class="rows">${S.events.filter(e=>e.type==="montaz"&&e.date>TODAY).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4).map(e=>evRow(e,{date:true})).join("")||`<li class="empty">Brak zaplanowanych montaży.</li>`}</ul>
+      <ul class="rows">${S.events.filter(e=>e.type==="montaz"&&!e.done&&e.date>TODAY).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4).map(e=>evRow(e,{date:true})).join("")||`<li class="empty">Brak zaplanowanych montaży.</li>`}</ul>
     </section>
   </div>`;
   app.querySelectorAll(".pinpanel [data-pin]").forEach(b=>b.onclick=()=>{const n=S.notes.find(x=>x.id===b.dataset.pin);if(n){n.pin=false;save();renderToday();toast("Odpięto – notatka zostaje w Notatniku")}});
@@ -1070,7 +1070,7 @@ function renderCal(){
   const days=[];for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);days.push(iso(d))}
   while(days.length>35&&days.slice(-7).every(s=>s.slice(0,7)!==ui.calMonth))days.splice(-7);
   const vis=e=>ui.calPeople[e.who]!==false;
-  const byDay=s=>S.events.filter(e=>e.date===s&&vis(e)).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const byDay=s=>S.events.filter(e=>e.date===s&&vis(e)&&!e.done).sort((a,b)=>(a.time||"").localeCompare(b.time||""));
   const sel=ui.calSel, selEv=byDay(sel), sd=parse(sel);
   app.innerHTML=`
   <div class="head"><div><div class="eyebrow">Kalendarz zespołu</div><h1>Kalendarz i przypomnienia</h1></div>
@@ -1524,7 +1524,7 @@ function showStatList(kind){
   if(kind==="comm"){title="Prowizja (100 zł od montażu) · "+MONTHS[+m.slice(5)-1];items=S.clients.filter(c=>soldIn(c)&&commission(c)>0)}
   if(kind==="open"){title="Otwarte oferty (z ceną)";items=S.clients.filter(c=>!SOLD.includes(c.stage)&&!["odpadl","niezainteresowany"].includes(c.stage)&&c.price)}
   if(kind==="rem"){isEv=true;title="Przypomnienia na dziś i zaległe";items=S.events.filter(e=>!e.done&&e.type!=="notatka"&&(e.date<TODAY||(e.date===TODAY&&["przypomnienie","telefon","sms"].includes(e.type)))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
-  if(kind==="mont"){isEv=true;title="Montaże w najbliższych 7 dniach";items=S.events.filter(e=>e.type==="montaz"&&e.date>=TODAY&&e.date<=addDays(TODAY,7)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
+  if(kind==="mont"){isEv=true;title="Montaże w najbliższych 7 dniach";items=S.events.filter(e=>e.type==="montaz"&&!e.done&&e.date>=TODAY&&e.date<=addDays(TODAY,7)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
   openLayer(`<div class="modal wide-modal" role="dialog" aria-label="${esc(title)}">
     <div class="mhead"><div><div class="eyebrow">${items.length} ${isEv?"wpisów":"kontaktów"}</div><h2>${esc(title)}</h2></div><button class="x" data-close aria-label="Zamknij">×</button></div>
     <ul class="rows">${items.map(x=>isEv?evRow(x,{date:true}):clientRow(x)).join("")||`<li class="empty">Nic tu teraz nie ma.</li>`}</ul>
