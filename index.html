@@ -623,6 +623,7 @@ async function loadAll(){
       catalog:k.catalog_price!=null?+k.catalog_price:null,extra:+k.extra_cost||0,net:+k.net_price||0,qty:+k.qty||1,indoor:k.indoor_no||"",outdoor:k.outdoor_no||"",note:k.note||"",date:dateOf(k.created_at),createdAt:k.created_at})),
     contracts:um.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",number:k.number,seq:k.seq,data:k.data||{},date:dateOf(k.created_at),createdAt:k.created_at}))};
   snap=snapshot(rowsFromState());
+  if(fillSoldPrices())setTimeout(save,500);
 }
 
 /* ---------- baza: zapis (wysyłamy tylko to, co się zmieniło) ---------- */
@@ -1047,6 +1048,7 @@ function ccardHTML(c){
 function setStage(c,st){
   if(c.stage===st)return;
   c.stage=st;log(c,"Etap: "+stageName(st));
+  if(SOLD.includes(st))fillSoldPrices(c.id);
   if(st==="zamontowane"){
     const date=addDays(TODAY,365);
     c.installed=TODAY;
@@ -1666,6 +1668,13 @@ function applyCalcToClient(cid,apply){
   c.price=Math.round(ks.reduce((s,x)=>s+kNet(x),0)*100)/100;
   c.cost=Math.round(ks.reduce((s,x)=>s+calcCost(x)*kq(x),0)*100)/100;
   c.qty=ks.reduce((s,x)=>s+kq(x),0);
+}
+/* sprzedany klient bez ceny, a ma kalkulację → cena i koszt z kalkulacji (Alicja 3.12.2026); ręcznie wpisanej ceny nie ruszamy */
+function fillSoldPrices(only){
+  if(!canFin())return 0;let n=0;
+  S.clients.filter(c=>(!only||c.id===only)&&SOLD.includes(c.stage)&&!c.price&&S.calcs.some(x=>x.clientId===c.id)).forEach(c=>{
+    const cost=c.cost;applyCalcToClient(c.id,true);if(cost!=null)c.cost=cost;log(c,"Cena netto z kalkulacji: "+zl(c.price));n++});
+  return n;
 }
 function renderCalc(){
   const edit=ui.calcEdit?S.calcs.find(x=>x.id===ui.calcEdit):null;
