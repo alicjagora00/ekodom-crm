@@ -857,9 +857,7 @@ function renderToday(){
     <button class="stat" data-stat="retry"><div class="n">${retry.length}</div><div class="l">nie odebrało – zadzwonić ponownie</div></button>
     <button class="stat" data-stat="rem"><div class="n">${reminders.filter(e=>!e.done).length}</div><div class="l">przypomnień na dziś i zaległych</div></button>
     <button class="stat" data-stat="mont"><div class="n">${week}</div><div class="l">montaży w najbliższych 7 dniach</div></button>
-    <button class="stat" data-stat="month"><div class="n">${monthNew}</div><div class="l">nowych kontaktów w tym miesiącu</div></button>
-    <button class="stat" data-stat="calls"><div class="n">${callsToday.length}</div><div class="l">telefonów dziś · Ty: ${callsToday.filter(x=>x.who===me).length}</div></button>
-  </div>
+    <button class="stat" data-stat="month"><div class="n">${monthNew}</div><div class="l">nowych kontaktów w tym miesiącu</div></button>  </div>
   ${pinned.length?`<section class="panel pinpanel"><header><h2>Przypięte notatki</h2><button class="btn sm" data-view-go="notatnik">Notatnik</button></header>
     <div class="notes-grid">${pinned.map(n=>`<article class="note pin" style="--c:${user(n.who).c}"><p>${esc(n.text)}</p>
       <footer><span>${whoDot(n.who)} ${user(n.who).name} · ${rel(n.date)}</span><button class="btn sm" data-pin="${n.id}">Odepnij</button></footer></article>`).join("")}</div></section>`:""}
@@ -887,9 +885,7 @@ function renderFinance(){
   <div class="head"><div><div class="eyebrow">Widzi właściciel i biuro · monter nie</div><h1>Finanse</h1></div></div>
   ${finPanel()}
   <div class="grid1">
-    <section class="panel"><header><h2>Kto pozyskał klientów · ${MONTHS[+m.slice(5)-1]} ${m.slice(0,4)}</h2></header>${acqTable(m)}</section>
-    <section class="panel"><header><h2>Telefony · ${MONTHS[+m.slice(5)-1]} ${m.slice(0,4)}</h2><button class="btn sm" data-stat="calls">Dziś / tydzień</button></header>${callTable(callLog().filter(x=>(x.d||"").slice(0,7)===m))}</section>
-  </div>
+    <section class="panel"><header><h2>Kto pozyskał klientów · ${MONTHS[+m.slice(5)-1]} ${m.slice(0,4)}</h2></header>${acqTable(m)}</section>  </div>
   <div class="grid3 grid2">
     <section class="panel"><header><h2>Sprzedaże · ${MONTHS[+m.slice(5)-1]} ${m.slice(0,4)}</h2><span class="count">${sold.length}</span></header>
       <ul class="rows">${sold.map(clientRow).join("")||`<li class="empty">Brak sprzedaży w tym miesiącu.</li>`}</ul></section>
@@ -1959,7 +1955,14 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-act],[data-open],[data-done],[data-view-go]");if(!t)return;
   if(t.dataset.done){e.stopPropagation();const ev=S.events.find(x=>x.id===t.dataset.done);ev.done=!ev.done;
     if(ev.done&&ev.clientId){const c=client(ev.clientId);if(c)log(c,"Zrobione: "+ev.title)}
-    save();const inDrawer=t.closest(".drawer");render();if(inDrawer&&ev.clientId)openClient(ev.clientId);if(ev.done)toast("Zrobione");return}
+    /* montaż odhaczony w kalendarzu → klient do „Zamontowane” (liczy się w finansach i prowizji); cofnięcie → z powrotem „Montaż umówiony” (Alicja 3.12.2026) */
+    if(ev.type==="montaz"&&ev.clientId){const c=client(ev.clientId);
+      if(c&&ev.done&&c.stage!=="zamontowane"){setStage(c,"zamontowane");toast(c.name+" → Zamontowane. Liczy się w finansach; w kalendarzu dodane SMS-y i przegląd za rok")}
+      else if(c&&!ev.done&&c.stage==="zamontowane"&&!S.events.some(x=>x.id!==ev.id&&x.clientId===c.id&&x.type==="montaz"&&x.done)){
+        c.stage="montaz";c.installed=null;log(c,"Cofnięto montaż – etap: "+stageName("montaz"));
+        S.events=S.events.filter(x=>!(x.clientId===c.id&&!x.done&&(x.type==="przeglad"||(x.type==="sms"&&["opinia","przeglad"].includes(x.smsKind)))));
+        toast(c.name+" → z powrotem Montaż umówiony")}}
+    save();const inDrawer=t.closest(".drawer");render();if(inDrawer&&ev.clientId)openClient(ev.clientId);if(ev.done&&!(ev.type==="montaz"&&ev.clientId))toast("Zrobione");return}
   if(t.dataset.open){e.preventDefault();openClient(t.dataset.open,t.dataset.smskind);return}
   if(t.dataset.viewGo){e.preventDefault();if(!COMPANY)return;if(t.closest(".brand"))close();setView(t.dataset.viewGo);return}
   if(t.dataset.act==="new-client")newClient();
