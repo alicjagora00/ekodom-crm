@@ -444,6 +444,44 @@ body.pick .deptchip{display:none!important}
 .sub.s-realizacja{background:rgba(201,162,76,.25);color:#6E5113}
 .sub.s-zakonczone{background:#D7EEDF;color:#1D5A3D}
 .rdesc{white-space:pre-wrap}
+/* wycena – formularz */
+.qmodal{max-width:900px}
+.qhead,.qrow{display:grid;grid-template-columns:minmax(0,1fr) 74px 70px 104px 100px 84px;gap:6px;align-items:center}
+.qhead{font-size:11.5px;color:var(--soft,#4A5F53);padding:0 2px 4px}
+.qrow{margin-bottom:6px}
+.qrow input,.qrow select{width:100%;min-width:0}
+.qrow .qv{text-align:right;font-variant-numeric:tabular-nums;font-size:13.5px}
+.qmv{display:flex;gap:2px;justify-content:flex-end}
+.qmv button{border:1px solid var(--line);background:var(--card);border-radius:4px;width:26px;height:30px;padding:0;cursor:pointer;color:inherit}
+.qmv button[data-rm]{color:#A33}
+.qsecrow{grid-template-columns:minmax(0,1fr) 84px;background:#F1F5EF;border-radius:4px;padding:4px}
+.qsecrow .qn{font-weight:500}
+@media (max-width:760px){.qhead{display:none}
+  .qrow{grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:4px;padding:8px}
+  .qrow .qn{grid-column:1/-1}.qrow .qv{grid-column:1/3;text-align:left}.qsecrow{grid-template-columns:1fr auto}.qsecrow .qn{grid-column:auto}}
+/* wycena – dokument */
+.doc .qparties{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:4px 0 10px}
+.doc .qparties>div{border:1px solid #D6E0D7;border-radius:4px;padding:9px 11px;font-size:12.5px;line-height:1.5}
+.doc .ql{color:#A9822F;letter-spacing:.16em;text-transform:uppercase;font-size:10px;margin-bottom:3px}
+.doc .qmeta td:first-child{width:28%}
+.doc .qintro{margin:4px 0 10px}
+.doc table.qt{font-size:12px}
+.doc table.qt th{background:#1D5A3D;color:#fff;font-weight:500;padding:6px 7px;text-align:left;border:1px solid #1D5A3D}
+.doc table.qt td{padding:5px 7px}
+.doc table.qt td:first-child{background:none;font-weight:400;width:auto}
+.doc table.qt .lp{width:7mm;text-align:center}
+.doc table.qt .c{text-align:center;white-space:nowrap}
+.doc table.qt .n,.doc table.qtot .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.doc table.qt tbody tr:nth-child(even) td{background:#FAFBF8}
+.doc table.qt tr.qsec td{background:#F1F5EF!important;font-weight:500;color:#1D5A3D}
+.doc table.qt tr.qsub td{background:#fff!important;font-weight:500;font-size:11.5px;color:#4A5F53}
+.doc table.qtot{width:62%;margin-left:auto;font-size:13px}
+.doc table.qtot td:first-child{width:auto}
+.doc table.qtot tr.qgr td{background:#0F3424!important;color:#fff;font-weight:500;font-size:14px;border-color:#0F3424}
+.doc table.qtot tr.qgr td.n{color:#E6C677}
+.doc .qsmall{font-size:11px;color:#4A5F53;text-align:right;margin-top:-4px}
+.doc .qthanks{margin-top:14px;color:#1D5A3D}
+@media screen and (max-width:830px){.doc .qparties{grid-template-columns:1fr}.doc table.qtot{width:100%}.doc table.qt{font-size:11px}}
 </style>
 
 <header class="top">
@@ -609,7 +647,7 @@ const fmtPhone=s=>{const d=digits(s);return d.length===9?d.replace(/(\d{3})(\d{3
 const NOBODY={id:"",name:"—",first:"",role:"",r:"",c:"var(--line)",fin:false};
 const user=id=>USERS.find(u=>u.id===id)||NOBODY;
 
-let S={clients:[],events:[],notes:[],calcs:[],contracts:[],reno:[],ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},me:null};
+let S={clients:[],events:[],notes:[],calcs:[],contracts:[],reno:[],quotes:[],ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},me:null};
 /* Działy: null = ekran wyboru. S.events / S.notes wskazują zawsze na kalendarz i notatnik bieżącego działu (EVD). */
 let DEPT=null,EVD="klima";
 const DEPTS={klima:"Klimatyzacja",remonty:"Remonty i wykończenia"};
@@ -631,9 +669,9 @@ const REGIONS=[{id:"lub",name:"Województwo lubelskie"},{id:"poza",name:"Poza lu
 const dateOf=ts=>ts?String(ts).slice(0,10):TODAY;
 async function loadAll(){
   const q=t=>sb.from(t).select("*");
-  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
-    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance")]);
-  for(const r of [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf])if(r.error)throw r.error;
+  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
+    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance"),q("reno_quotes")]);
+  for(const r of [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq])if(r.error)throw r.error;
   as.data.forEach(a=>{if(a.key==="pricelist"&&Array.isArray(a.value))HAIER=a.value;if(a.key==="stamp"&&typeof a.value==="string")DOC_FIRM.stamp=a.value});
   const company=co.data[0];if(!company)throw new Error("Twoje konto nie jest przypisane do firmy.");
   COMPANY=company.id;FIRM.name=company.name;FIRM.phone=company.phone||FIRM.phone;FIRM.reviewLink=company.review_link||FIRM.reviewLink;
@@ -646,7 +684,7 @@ async function loadAll(){
       source:c.source||"Inne",product:c.product||"Klimatyzacja",stage:c.stage,assigned:c.assigned_to||"",note:c.note||"",created:dateOf(c.created_at),createdAt:c.created_at,
       attempts:c.attempts||0,smsConsent:c.sms_consent,installed:c.installed_at,campaign:c.campaign||"",term:c.preferred_term||"",acquired:c.acquired_by||"",email:c.email||"",address:c.address||"",installAddress:c.install_address||"",idNumber:c.id_number||"",
       price:f.price!=null?+f.price:null,cost:f.cost!=null?+f.cost:null,qty:f.qty||1,soldDate:f.sold_date||null,history:hist[c.id]||[]}}),
-    events:[],notes:[],
+    events:[],notes:[],quotes:rq.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",number:k.number,seq:k.seq,data:k.data||{},accepted:!!k.accepted,date:dateOf(k.created_at),createdAt:k.created_at})),
     ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},
     reno:rc.data.map(r=>({id:r.id,name:r.name,phone:r.phone||"",email:r.email||"",address:r.address||"",city:r.city||"",desc:r.description||"",stage:r.stage||"kontakt",
       assigned:r.assigned_to||"",history:Array.isArray(r.history)?r.history:[],created:dateOf(r.created_at),createdAt:r.created_at,
@@ -666,11 +704,12 @@ async function loadAll(){
 let snap={},flushing=false,again=false;
 function rowsFromState(){
   syncDept();
-  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},events:{},notes:{},calculations:{},contracts:{}};
+  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},reno_quotes:{},events:{},notes:{},calculations:{},contracts:{}};
   (S.reno||[]).forEach(r=>{if(!r.createdAt)r.createdAt=new Date().toISOString();
     out.reno_clients[r.id]={id:r.id,company_id:COMPANY,name:r.name,phone:r.phone||null,email:r.email||null,address:r.address||null,city:r.city||null,description:r.desc||null,
       stage:r.stage,assigned_to:r.assigned||null,history:r.history||[],created_at:r.createdAt};
     if(canFin()&&r.amount!=null)out.reno_finance[r.id]={client_id:r.id,company_id:COMPANY,amount:r.amount}});
+  (S.quotes||[]).forEach(k=>{if(!k.createdAt)k.createdAt=new Date().toISOString();out.reno_quotes[k.id]={id:k.id,company_id:COMPANY,client_id:k.clientId||null,author:k.who||null,number:k.number,seq:k.seq,data:k.data,accepted:!!k.accepted,created_at:k.createdAt}});
   S.clients.forEach(c=>{
     if(!c.createdAt)c.createdAt=new Date().toISOString();
     out.clients[c.id]={id:c.id,company_id:COMPANY,name:c.name,phone:c.phone||null,city:c.city||null,postal:c.postal||null,region:c.region||"lub",source:c.source||null,
@@ -698,11 +737,11 @@ async function flush(){
   flushing=true;setSync("Zapisuję…");
   try{
     const rows=rowsFromState();
-    for(const t of ["clients","client_finance","reno_clients","reno_finance","events","notes","calculations","contracts"]){
+    for(const t of ["clients","client_finance","reno_clients","reno_finance","reno_quotes","events","notes","calculations","contracts"]){
       const changed=Object.keys(rows[t]).filter(id=>(snap[t]||{})[id]!==JSON.stringify(rows[t][id])).map(id=>rows[t][id]);
       if(changed.length){const {error}=await sb.from(t).upsert(changed);if(error)throw error;
         changed.forEach(r=>{(snap[t]=snap[t]||{})[r.id||r.client_id]=JSON.stringify(r)})}
-      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"){
+      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"||t==="reno_quotes"){
         const gone=Object.keys(snap[t]||{}).filter(id=>!rows[t][id]);
         if(gone.length){const {error}=await sb.from(t).delete().in("id",gone);if(error)throw error;gone.forEach(id=>delete snap[t][id])}
       }
@@ -846,7 +885,7 @@ function openSearch(){
 }
 $("#gsBtn").addEventListener("click",openSearch);
 document.addEventListener("keydown",e=>{if(e.key==="/"&&COMPANY&&!(e.target.closest&&e.target.closest("input,textarea,select"))&&!layer.innerHTML){e.preventDefault();openSearch()}});
-$("#logout").addEventListener("click",async()=>{try{navigator.credentials&&navigator.credentials.preventSilentAccess&&await navigator.credentials.preventSilentAccess()}catch(_){}await sb.auth.signOut();S={clients:[],events:[],notes:[],calcs:[],contracts:[],reno:[],ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},me:null};EVD="klima";DEPT=null;COMPANY=null;showLogin()});
+$("#logout").addEventListener("click",async()=>{try{navigator.credentials&&navigator.credentials.preventSilentAccess&&await navigator.credentials.preventSilentAccess()}catch(_){}await sb.auth.signOut();S={clients:[],events:[],notes:[],calcs:[],contracts:[],reno:[],quotes:[],ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},me:null};EVD="klima";DEPT=null;COMPANY=null;showLogin()});
 $("#reload").addEventListener("click",async()=>{if(!COMPANY)return;await flush();await loadAll();render();toast("Dane odświeżone")});
 /* po powrocie do karty: najpierw wyślij swoje zmiany, potem pobierz zmiany innych */
 let lastPull=Date.now();
@@ -1223,12 +1262,12 @@ function rcardHTML(r){
     <div class="ctop"><span class="sub s-${r.stage}">${rgName(r.stage)}</span></div>
     <div class="t">${esc(r.name)}</div><div class="ph">${esc(fmtPhone(r.phone))||"brak telefonu"}</div>${r.city?`<div class="s">${esc(r.city)}</div>`:""}
     ${r.desc?`<div class="s">${esc(r.desc.length>90?r.desc.slice(0,90)+"…":r.desc)}</div>`:""}
-    <div class="meta">${whoDot(r.assigned)}<span class="s">${user(r.assigned).name}</span>${canFin()&&r.amount!=null?`<span class="pill">${zl(r.amount)}</span>`:""}</div>
+    <div class="meta">${(n=>n?`<span class="pill">${n===1?"1 wycena":n+" wyceny"}</span>`:"")(S.quotes.filter(x=>x.clientId===r.id).length)}${canFin()&&r.amount!=null?`<span class="pill">${zl(r.amount)}</span>`:""}</div>
     ${job?`<div class="jobpill">${ETYPES[job.type]}: ${human(job.date)}${job.time?" · "+job.time:""}</div>`:""}</button>`;
 }
 function renderReno(){
   const q=(ui.rq||"").toLowerCase(), qd=digits(ui.rq||"");
-  const list=S.reno.filter(r=>(!q||r.name.toLowerCase().includes(q)||(r.city||"").toLowerCase().includes(q)||(r.desc||"").toLowerCase().includes(q)||(qd.length>2&&digits(r.phone).includes(qd)))&&(!ui.rwho||r.assigned===ui.rwho));
+  const list=S.reno.filter(r=>(!q||r.name.toLowerCase().includes(q)||(r.city||"").toLowerCase().includes(q)||(r.desc||"").toLowerCase().includes(q)||(qd.length>2&&digits(r.phone).includes(qd))));
   const by={};RGROUPS.forEach(g=>{by[g.id]=list.filter(r=>(RGROUPS.some(x=>x.id===r.stage)?r.stage:"kontakt")===g.id).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))});
   const mobile=matchMedia("(max-width:760px)").matches;
   if(!RGROUPS.some(g=>g.id===ui.rTab))ui.rTab="kontakt";
@@ -1237,7 +1276,6 @@ function renderReno(){
     <span class="hint">${mobile?"Otwórz kartę i wybierz etap – klient sam trafi do właściwej zakładki.":"Przeciągnij kartę do innej kolumny albo otwórz ją i wybierz etap."}</span></div>
   <div class="tools">
     <input id="rq" type="search" placeholder="Szukaj: nazwisko, telefon, miejscowość, opis" value="${esc(ui.rq||"")}" aria-label="Szukaj klienta">
-    <select id="rwho" aria-label="Opiekun"><option value="">Wszyscy opiekunowie</option>${USERS.map(u=>`<option value="${u.id}" ${ui.rwho===u.id?"selected":""}>${u.name}</option>`).join("")}</select>
     ${mobile?"":`<button type="button" class="btn sm" id="rArch">${ui.rArch?"Ukryj archiwum":"Pokaż archiwum"} (${by.archiwum.length})</button>`}
     <button type="button" class="btn-gold" data-act="new-client">Nowy klient <span class="ar">+</span></button>
   </div>
@@ -1248,7 +1286,6 @@ function renderReno(){
     <div class="list">${by[g.id].map(rcardHTML).join("")||`<p class="hint" style="margin:4px">${S.reno.length?"Przeciągnij tu kartę.":g.id==="kontakt"?"Kliknij „Nowy klient”, żeby dodać pierwszy kontakt.":""}</p>`}</div></section>`).join("")}
   </div></div>`}`;
   const qi=$("#rq");qi.addEventListener("input",()=>{ui.rq=qi.value;const p=qi.selectionStart;renderReno();const n=$("#rq");n.focus();n.setSelectionRange(p,p)});
-  $("#rwho").onchange=e=>{ui.rwho=e.target.value;renderReno()};
   const ar=$("#rArch");if(ar)ar.onclick=()=>{ui.rArch=!ui.rArch;renderReno()};
   app.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>{ui.rTab=b.dataset.rt;renderReno()});
   app.querySelectorAll("[data-rdrag]").forEach(el=>el.addEventListener("dragstart",ev=>ev.dataTransfer.setData("text/plain",el.dataset.rdrag)));
@@ -1269,7 +1306,7 @@ function newReno(){
       <div id="nrdup"></div>
       <div class="two">
         <div class="field"><label for="nrcity">Miejscowość</label><input id="nrcity" placeholder="np. Lublin"></div>
-        <div class="field"><label for="nrwho">Kto się zajmuje</label><select id="nrwho">${optList(USERS,S.me)}</select></div>
+        <div class="field"><label for="nraddr">Adres (ulica, nr)</label><input id="nraddr" placeholder="do wyceny"></div>
       </div>
       <div class="field"><label for="nrdesc">Opis prac</label><textarea id="nrdesc" rows="4" placeholder="Co trzeba zrobić, metraż, termin, uwagi…"></textarea></div>
     </div>
@@ -1278,8 +1315,8 @@ function newReno(){
   ph.addEventListener("input",()=>{const d=digits(ph.value);const ex=d.length>=9&&S.reno.find(r=>digits(r.phone)===d);
     sc.querySelector("#nrdup").innerHTML=ex?`<div class="alert">Ten numer już jest w remontach: <b>${esc(ex.name)}</b> (${rgName(ex.stage)}). <button type="button" class="btn sm" data-ropen="${ex.id}">Otwórz kartę</button></div>`:""});
   sc.querySelector("#nr").addEventListener("submit",ev=>{ev.preventDefault();
-    const r={id:uid(),name:$("#nrname").value.trim(),phone:fmtPhone(ph.value.trim()),email:"",address:"",city:$("#nrcity").value.trim(),desc:$("#nrdesc").value.trim(),
-      stage:"kontakt",assigned:$("#nrwho").value,history:[],created:TODAY,amount:null};
+    const r={id:uid(),name:$("#nrname").value.trim(),phone:fmtPhone(ph.value.trim()),email:"",address:$("#nraddr").value.trim(),city:$("#nrcity").value.trim(),desc:$("#nrdesc").value.trim(),
+      stage:"kontakt",assigned:"",history:[],created:TODAY,amount:null};
     if(!r.name)return;rlog(r,"Kontakt dodany");
     S.reno.push(r);save();close();render();toast("Dodano: "+r.name);openReno(r.id)});
 }
@@ -1289,7 +1326,7 @@ function openReno(id){
   const evs=S.events.filter(e=>e.clientId===id&&!e.done).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
   const sc=openLayer(`<aside class="drawer" role="dialog" aria-label="Karta klienta – remonty">
     <div class="mhead"><div style="min-width:0"><div class="eyebrow">Remonty i wykończenia${r.city?" · "+esc(r.city):""}</div><h2>${esc(r.name)}</h2>
-      <div class="meta"><span class="sub s-${r.stage}">${rgName(r.stage)}</span><label class="pill whopill" title="Opiekun – kliknij, aby zmienić">${whoDot(r.assigned)}<select id="rcwho" aria-label="Opiekun">${optList(USERS,r.assigned)}</select><span aria-hidden="true">▾</span></label></div></div>
+      <div class="meta"><span class="sub s-${r.stage}">${rgName(r.stage)}</span></div></div>
       <div class="mhact"><button type="button" class="btn sm danger-out" id="rcdel">Usuń</button><button class="x" data-close aria-label="Zamknij">×</button></div></div>
     <div class="mbody">
       ${digits(r.phone)?`<div class="phone-line"><span class="num">${esc(fmtPhone(r.phone))}</span><a class="btn dark" href="tel:+48${digits(r.phone)}">Zadzwoń</a><button class="btn sm" id="rcp">Kopiuj</button></div>`:""}
@@ -1308,6 +1345,8 @@ function openReno(id){
         <div class="field"><label for="rcdesc">Opis prac</label><textarea id="rcdesc" rows="4" placeholder="Co trzeba zrobić, metraż, termin, uwagi…">${esc(r.desc)}</textarea></div>
         ${r.created?`<span class="hint">Dodany: ${r.created.split("-").reverse().join(".")}</span>`:""}
       </div>
+      ${(qs=>`<div class="calcinfo"><div class="calchead"><div class="eyebrow">Wyceny</div><button type="button" class="btn sm dark" data-qnew="${r.id}">+ Wycena</button></div>
+        ${qs.length?`<ul class="rows">${qs.map(quoteRow).join("")}</ul>`:`<p class="hint" style="margin:0">Brak wycen. Kliknij „+ Wycena”, wpisz pozycje i ceny – z tego zrobi się PDF dla klienta.</p>`}</div>`)(S.quotes.filter(k=>k.clientId===r.id).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"")))}
       ${canFin()?`<div class="finbox"><div class="eyebrow">Finanse · niewidoczne dla montera</div>
         <div class="field"><label for="rcamt">Kwota zlecenia netto (zł)</label><input id="rcamt" inputmode="decimal" value="${r.amount??""}" placeholder="np. 15000"></div></div>`:""}
       <form class="newnote" id="rcnote" style="margin:0"><label class="hint" for="rcnt">Notatka z rozmowy – zapisze się w historii</label>
@@ -1325,7 +1364,6 @@ function openReno(id){
   const reopen=()=>{save();render();openReno(id)};
   const cp=sc.querySelector("#rcp");if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(digits(r.phone)).then(()=>toast("Numer skopiowany"),()=>toast("Zaznacz numer i skopiuj ręcznie"))};
   sc.querySelectorAll("[data-rs]").forEach(b=>b.onclick=()=>{setRStage(r,b.dataset.rs);reopen()});
-  sc.querySelector("#rcwho").onchange=e=>{r.assigned=e.target.value;rlog(r,"Opiekun: "+user(r.assigned).name);reopen()};
   const ed=(sel,key,label,fmt,quiet)=>{sc.querySelector(sel).onchange=e=>{let v=e.target.value.trim();if(fmt)v=fmt(v);
     if(key==="name"&&!v){e.target.value=r.name;toast("Imię i nazwisko nie może być puste");return}
     r[key]=v;rlog(r,label+(quiet?" – zmieniono":": "+(v||"—")));if(quiet){save();render();toast("Zapisano")}else reopen()}};
@@ -1336,7 +1374,156 @@ function openReno(id){
   sc.querySelectorAll("[data-rev]").forEach(b=>b.onclick=()=>{close();newEvent(b.dataset.rev,b.dataset.rev==="przypomnienie"||b.dataset.rev==="telefon"?addDays(TODAY,1):addDays(TODAY,2),r.id)});
   sc.querySelector("#rcdel").onclick=ev=>{const b=ev.currentTarget;
     if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Na pewno usunąć?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},3500);return}
-    S.reno=S.reno.filter(x=>x.id!==r.id);S.events=S.events.filter(e=>e.clientId!==r.id);save();close();render();toast("Usunięto: "+r.name)};
+    S.reno=S.reno.filter(x=>x.id!==r.id);S.events=S.events.filter(e=>e.clientId!==r.id);S.quotes=S.quotes.filter(k=>k.clientId!==r.id);save();close();render();toast("Usunięto: "+r.name)};
+}
+
+/* ===================== WYCENY (kosztorysy) – Remonty i wykończenia (4.12.2026) ===================== */
+const QUNITS=["m²","mb","szt.","kpl","godz.","m³","usł."];
+const QVAT={netto:"bez VAT – tylko kwoty netto","8":"VAT 8%","23":"VAT 23%"};
+const QTERMS="Wycena ważna 30 dni od daty jej sporządzenia.\nPrzewidywany termin realizacji: do uzgodnienia.\nWycena obejmuje zakres prac wymieniony powyżej. Prace dodatkowe wycenimy osobno, po uzgodnieniu z Klientem.";
+const r2=n=>Math.round((+n||0)*100)/100;
+/* sumy wyceny: pozycje, części, rabat, VAT */
+function qCalc(d){
+  const items=(d.items||[]).filter(x=>!x.sec);
+  const net=r2(items.reduce((s,x)=>s+r2((+x.qty||0)*(+x.price||0)),0));
+  const disc=r2(net*(+d.discount||0)/100), after=r2(net-disc);
+  const rate=d.vat==="8"?.08:d.vat==="23"?.23:0, vat=r2(after*rate);
+  return {net,disc,after,vat,gross:r2(after+vat),rate};
+}
+function nextQuoteNo(){const y=TODAY.slice(0,4);const seq=1+Math.max(0,...S.quotes.filter(k=>(k.number||"").includes("/"+y+"/")).map(k=>k.seq||0));return {seq,number:`WYC/${y}/${String(seq).padStart(3,"0")}`}}
+function quoteRow(k){const c=qCalc(k.data);
+  return `<li><div class="row"><button class="rowbtn" data-quote="${k.id}"><div class="main"><div class="t">${esc(k.number)}${k.data.title?" · "+esc(k.data.title):""}</div>
+    <div class="meta"><span class="pill">${zl2(c.rate?c.gross:c.after)} ${c.rate?"brutto":"netto"}</span>${k.accepted?`<span class="pill" style="background:#D7EEDF;color:#1D5A3D">zaakceptowana</span>`:""}<span class="s">${rel(k.date)}</span></div></div></button>
+    <button class="evdel" data-qdel="${k.id}" title="Usuń wycenę">Usuń</button></div></li>`}
+/* podpowiedzi: pozycje z wcześniejszych wycen (nazwa → ostatnia jednostka i cena) */
+function qMemory(){const m={};S.quotes.slice().sort((a,b)=>(a.createdAt||"").localeCompare(b.createdAt||"")).forEach(k=>(k.data.items||[]).forEach(x=>{if(!x.sec&&x.name)m[x.name.trim()]={unit:x.unit,price:x.price}}));return m}
+function openQuoteForm(cid,qid,copy){
+  const r=reno(cid);if(!r)return;
+  const old=qid?S.quotes.find(k=>k.id===qid):null;
+  const last=S.quotes.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))[0];
+  const d=old?JSON.parse(JSON.stringify(old.data)):{title:"",date:TODAY,address:[r.address,r.city].filter(Boolean).join(", "),items:[{name:"",unit:"m²",qty:"",price:""}],discount:0,vat:last?last.data.vat:"netto",terms:QTERMS,intro:""};
+  if(copy)d.date=TODAY;
+  const mem=qMemory();
+  const sc=openLayer(`<div class="modal wide-modal qmodal" role="dialog" aria-label="Wycena">
+    <div class="mhead"><div><div class="eyebrow">${esc(r.name)} · ${old&&!copy?esc(old.number):"nowa wycena"}</div><h2>${old&&!copy?"Popraw wycenę":"Wycena prac"}</h2></div><button class="x" data-close aria-label="Zamknij">×</button></div>
+    <form id="qf"><div class="mbody">
+      <div class="two"><div class="field"><label for="qtitle">Czego dotyczy (tytuł)</label><input id="qtitle" value="${esc(d.title)}" placeholder="np. Remont łazienki"></div>
+        <div class="field"><label for="qdate">Data wyceny</label><input type="date" id="qdate" value="${d.date||TODAY}"></div></div>
+      <div class="field"><label for="qaddr">Adres prac</label><input id="qaddr" value="${esc(d.address||"")}" placeholder="ulica, nr, miejscowość"></div>
+      <div class="field"><label for="qintro">Wstęp / opis zakresu (opcjonalnie)</label><textarea id="qintro" rows="2" placeholder="np. Wycena obejmuje kompleksowy remont łazienki ok. 6 m²">${esc(d.intro||"")}</textarea></div>
+      <div class="field"><label>Pozycje kosztorysu</label>
+        <div class="qhead"><span>Opis prac / materiału</span><span>J.m.</span><span>Ilość</span><span>Cena jedn. netto</span><span>Wartość</span><span></span></div>
+        <div id="qrows"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sm dark" id="qadd">+ Pozycja</button><button type="button" class="btn sm" id="qsec">+ Część (np. Łazienka, Materiały)</button></div>
+        <datalist id="qmem">${Object.keys(mem).map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist></div>
+      <div class="two"><div class="field"><label for="qdisc">Rabat (%)</label><input id="qdisc" inputmode="decimal" value="${d.discount||""}" placeholder="0"></div>
+        <div class="field"><label for="qvat">VAT</label><select id="qvat">${Object.entries(QVAT).map(([k,v])=>`<option value="${k}" ${k===d.vat?"selected":""}>${v}</option>`).join("")}</select></div></div>
+      <div class="kprev" id="qsum"></div>
+      <div class="field"><label for="qterms">Warunki (każdy punkt w nowej linii)</label><textarea id="qterms" rows="4">${esc(d.terms??QTERMS)}</textarea></div>
+    </div><div class="mfoot"><button type="button" class="btn" data-close>Anuluj</button><button class="btn-gold" type="submit">Zapisz i pokaż PDF <span class="ar">→</span></button></div></form></div>`,true);
+  const box=sc.querySelector("#qrows");
+  const rowHTML=(x,i)=>x.sec?`<div class="qrow qsecrow" data-i="${i}"><input class="qn" value="${esc(x.name)}" placeholder="Nazwa części, np. Łazienka" aria-label="Nazwa części"><span class="qmv"><button type="button" data-up="${i}" title="Wyżej">↑</button><button type="button" data-dn="${i}" title="Niżej">↓</button><button type="button" data-rm="${i}" title="Usuń">×</button></span></div>`
+    :`<div class="qrow" data-i="${i}"><input class="qn" list="qmem" value="${esc(x.name)}" placeholder="np. Układanie płytek" aria-label="Opis"><select class="qu" aria-label="Jednostka">${QUNITS.concat(QUNITS.includes(x.unit)||!x.unit?[]:[x.unit]).map(u=>`<option ${u===x.unit?"selected":""}>${u}</option>`).join("")}</select><input class="qq" inputmode="decimal" value="${x.qty??""}" placeholder="ilość" aria-label="Ilość"><input class="qp" inputmode="decimal" value="${x.price??""}" placeholder="cena zł" aria-label="Cena jednostkowa netto"><span class="qv"></span><span class="qmv"><button type="button" data-up="${i}" title="Wyżej">↑</button><button type="button" data-dn="${i}" title="Niżej">↓</button><button type="button" data-rm="${i}" title="Usuń">×</button></span></div>`;
+  const read=()=>{box.querySelectorAll(".qrow").forEach(el=>{const x=d.items[+el.dataset.i];x.name=el.querySelector(".qn").value;
+    if(!x.sec){x.unit=el.querySelector(".qu").value;x.qty=el.querySelector(".qq").value;x.price=el.querySelector(".qp").value}})};
+  const sum=()=>{read();const it=d.items.map(x=>x.sec?x:{...x,qty:num(x.qty)||0,price:num(x.price)||0});
+    box.querySelectorAll(".qrow:not(.qsecrow)").forEach(el=>{const x=it[+el.dataset.i];el.querySelector(".qv").textContent=zl2(r2(x.qty*x.price))});
+    const c=qCalc({items:it,discount:num(sc.querySelector("#qdisc").value)||0,vat:sc.querySelector("#qvat").value});
+    sc.querySelector("#qsum").innerHTML=`Razem netto: <b>${zl2(c.net)}</b>${c.disc?` · rabat −${zl2(c.disc)} · po rabacie <b>${zl2(c.after)}</b>`:""}${c.rate?` · VAT ${Math.round(c.rate*100)}%: ${zl2(c.vat)} · <b>brutto ${zl2(c.gross)}</b>`:""}`};
+  const draw=()=>{box.innerHTML=d.items.map(rowHTML).join("")||`<p class="hint">Brak pozycji.</p>`;sum()};
+  box.addEventListener("input",e=>{
+    if(e.target.classList.contains("qn")){const row=e.target.closest(".qrow"),m=mem[e.target.value.trim()];
+      if(m&&!row.classList.contains("qsecrow")){const p=row.querySelector(".qp");if(!p.value&&m.price!=null)p.value=m.price;if(m.unit)row.querySelector(".qu").value=m.unit}}
+    sum()});
+  box.addEventListener("change",sum);
+  box.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;read();
+    const i=+(b.dataset.up??b.dataset.dn??b.dataset.rm);
+    if(b.dataset.rm!=null)d.items.splice(i,1);
+    else if(b.dataset.up!=null&&i>0)[d.items[i-1],d.items[i]]=[d.items[i],d.items[i-1]];
+    else if(b.dataset.dn!=null&&i<d.items.length-1)[d.items[i+1],d.items[i]]=[d.items[i],d.items[i+1]];
+    draw()});
+  sc.querySelector("#qadd").onclick=()=>{read();const prev=[...d.items].reverse().find(x=>!x.sec);d.items.push({name:"",unit:prev?prev.unit:"m²",qty:"",price:""});draw();const ins=box.querySelectorAll(".qn");ins[ins.length-1].focus()};
+  sc.querySelector("#qsec").onclick=()=>{read();d.items.push({sec:true,name:""});draw();const ins=box.querySelectorAll(".qn");ins[ins.length-1].focus()};
+  sc.querySelector("#qdisc").oninput=sum;sc.querySelector("#qvat").onchange=sum;
+  draw();
+  sc.querySelector("#qf").addEventListener("submit",ev=>{ev.preventDefault();read();
+    const items=d.items.filter(x=>x.sec?x.name.trim():(x.name.trim()||num(x.price))).map(x=>x.sec?{sec:true,name:x.name.trim()}:{name:x.name.trim(),unit:x.unit,qty:num(x.qty)??1,price:num(x.price)||0});
+    if(!items.some(x=>!x.sec)){toast("Dodaj co najmniej jedną pozycję");return}
+    const data={title:sc.querySelector("#qtitle").value.trim(),date:sc.querySelector("#qdate").value||TODAY,address:sc.querySelector("#qaddr").value.trim(),intro:sc.querySelector("#qintro").value.trim(),
+      items,discount:num(sc.querySelector("#qdisc").value)||0,vat:sc.querySelector("#qvat").value,terms:sc.querySelector("#qterms").value.trim(),
+      client:{name:r.name,phone:r.phone,email:r.email,address:r.address,city:r.city}};
+    let k;
+    if(old&&!copy){k=old;k.data=data;rlog(r,"Poprawiono wycenę "+k.number)}
+    else{const n=nextQuoteNo();k={id:uid(),clientId:r.id,who:S.me,number:n.number,seq:n.seq,data,accepted:false,date:TODAY};S.quotes.push(k);rlog(r,"Nowa wycena "+k.number+" – "+zl2(qCalc(data).after)+" netto")}
+    if(r.stage==="kontakt")setRStage(r,"rozmowy");
+    save();close();render();openQuote(k.id)});
+}
+/* dokument wyceny – strony A4 dzielone automatycznie (długie kosztorysy przechodzą na kolejne strony) */
+function quotePages(k){
+  const d=k.data,c=qCalc(d),cl=d.client||{};
+  const pct=n=>String(n).replace(".",",")+"%";
+  const head=`<div class="runhead">EkoDomProjekt · Remonty i wykończenia · Wycena nr ${esc(k.number)}</div>`;
+  const firm=`<b>${DOC_FIRM.name}</b><br>${DOC_FIRM.street}<br>NIP: ${DOC_FIRM.nip}<br>tel. ${DOC_FIRM.phone} · ${DOC_FIRM.email}`;
+  const who=`<b>${esc(cl.name||"")}</b>${cl.address||cl.city?"<br>"+esc([cl.address,cl.city].filter(Boolean).join(", ")):""}${cl.phone?"<br>tel. "+esc(cl.phone):""}${cl.email?"<br>"+esc(cl.email):""}`;
+  const first=`<img class="logo" src="${DOC_FIRM.logo}" alt="EkoDomProjekt"><h1>WYCENA${d.title?" – "+esc(d.title).toUpperCase():""}</h1><div class="subt">Remonty i wykończenia · nr ${esc(k.number)}</div>
+    <div class="qparties"><div><div class="ql">Wykonawca</div>${firm}</div><div><div class="ql">Klient</div>${who}</div></div>
+    <table class="qmeta"><tr><td>Data wyceny</td><td>${human(d.date)} ${d.date.slice(0,4)}</td></tr>${d.address?`<tr><td>Adres prac</td><td>${esc(d.address)}</td></tr>`:""}</table>
+    ${d.intro?`<p class="qintro">${esc(d.intro)}</p>`:""}`;
+  const thead=`<tr><th class="lp">Lp.</th><th>Opis prac / materiału</th><th class="c">J.m.</th><th class="n">Ilość</th><th class="n">Cena jedn. netto</th><th class="n">Wartość netto</th></tr>`;
+  /* wiersze: części z sumami */
+  const rows=[];let lp=0,secName=null,secSum=0;
+  const closeSec=()=>{if(secName!=null)rows.push(`<tr class="qsub"><td></td><td colspan="4">Razem: ${esc(secName)}</td><td class="n">${zl2(secSum)}</td></tr>`)};
+  (d.items||[]).forEach(x=>{if(x.sec){closeSec();secName=x.name;secSum=0;rows.push(`<tr class="qsec"><td colspan="6">${esc(x.name)}</td></tr>`);return}
+    const v=r2((+x.qty||0)*(+x.price||0));secSum=r2(secSum+v);lp++;
+    rows.push(`<tr><td class="lp">${lp}</td><td>${esc(x.name)}</td><td class="c">${esc(x.unit||"")}</td><td class="n">${String(x.qty).replace(".",",")}</td><td class="n">${zl2(+x.price||0)}</td><td class="n">${zl2(v)}</td></tr>`)});
+  closeSec();
+  const summary=`<table class="qtot">
+    <tr><td>Razem netto</td><td class="n">${zl2(c.net)}</td></tr>
+    ${c.disc?`<tr><td>Rabat ${pct(d.discount)}</td><td class="n">−${zl2(c.disc)}</td></tr><tr><td>Netto po rabacie</td><td class="n">${zl2(c.after)}</td></tr>`:""}
+    ${c.rate?`<tr><td>VAT ${Math.round(c.rate*100)}%</td><td class="n">${zl2(c.vat)}</td></tr><tr class="qgr"><td>Do zapłaty brutto</td><td class="n">${zl2(c.gross)}</td></tr>`
+      :`<tr class="qgr"><td>Wartość prac netto</td><td class="n">${zl2(c.after)}</td></tr>`}</table>${c.rate?"":`<p class="qsmall">Podane kwoty są kwotami netto.</p>`}`;
+  const terms=(d.terms||"").split(/\n+/).map(t=>t.trim()).filter(Boolean);
+  const tail=[summary,terms.length?`<div class="box"><div class="hd">Warunki</div><div class="bd">${terms.map(t=>`<p>${esc(t)}</p>`).join("")}</div></div>`:"",
+    `<p class="qthanks">Dziękujemy za zainteresowanie. W razie pytań prosimy o kontakt: tel. ${DOC_FIRM.phone}, ${DOC_FIRM.email}.</p>`].filter(Boolean);
+  /* składanie stron: mierzymy w ukrytym układzie A4 */
+  const host=document.createElement("div");host.className="doc pdfmode";host.style.visibility="hidden";document.body.appendChild(host);
+  let page,tbody;
+  const over=()=>{const pr=page.getBoundingClientRect(),mm=pr.height/297;return page.lastElementChild.getBoundingClientRect().bottom>pr.bottom-24*mm};
+  const newPage=isFirst=>{page=document.createElement("section");page.className="page";page.innerHTML=head+(isFirst?first:"");host.appendChild(page);tbody=null};
+  const table=()=>{page.insertAdjacentHTML("beforeend",`<table class="qt"><thead>${thead}</thead><tbody></tbody></table>`);tbody=page.lastElementChild.querySelector("tbody")};
+  newPage(true);table();
+  rows.forEach(h=>{tbody.insertAdjacentHTML("beforeend",h);
+    if(over()&&tbody.children.length>1){tbody.lastElementChild.remove();newPage(false);table();tbody.insertAdjacentHTML("beforeend",h)}});
+  tail.forEach(h=>{page.insertAdjacentHTML("beforeend",h);if(over()){page.lastElementChild.remove();newPage(false);page.insertAdjacentHTML("beforeend",h)}});
+  const all=[...host.querySelectorAll(".page")];
+  all.forEach((p,i)=>p.insertAdjacentHTML("beforeend",`<div class="foot">${DOC_FIRM.name} | ${DOC_FIRM.email} | tel. ${DOC_FIRM.phone} | ${DOC_FIRM.www} | Strona ${i+1} z ${all.length}</div>`));
+  const html=host.innerHTML;host.remove();return html;
+}
+const quoteFileName=k=>("Wycena "+k.number+" "+((k.data.client||{}).name||"")).replace(/[\/\\:*?"<>|]+/g,"-")+".pdf";
+const quoteMail=k=>({subject:`Wycena nr ${k.number}${k.data.title?" – "+k.data.title:""} – EkoDomProjekt`,
+  body:`Dzień dobry,\n\nw załączniku przesyłamy wycenę nr ${k.number}${k.data.title?" ("+k.data.title+")":""}. Prosimy o zapoznanie się z nią.\n\nJeśli masz pytania albo chcesz coś zmienić w zakresie prac, odpowiedz na tę wiadomość lub zadzwoń: ${DOC_FIRM.phone}.\n\nPozdrawiamy serdecznie\nZespół EkoDomProjekt\ntel. ${DOC_FIRM.phone}\n${DOC_FIRM.www}`});
+function openQuote(id){
+  const k=S.quotes.find(x=>x.id===id);if(!k)return;
+  const r=reno(k.clientId), c=qCalc(k.data);
+  let dv=document.getElementById("docview");if(!dv){dv=document.createElement("div");dv.id="docview";document.body.appendChild(dv)}
+  const pages=quotePages(k);
+  dv.innerHTML=`<div class="dtool"><b>Wycena ${esc(k.number)}</b><span class="s">${esc((k.data.client||{}).name||"")} · ${zl2(c.rate?c.gross:c.after)} ${c.rate?"brutto":"netto"}${k.accepted?" · zaakceptowana":""}</span><span class="sp"></span>
+    ${r?`<button class="btn sm" id="qcard">Karta klienta</button><button class="btn sm" id="qedit">Popraw</button><button class="btn sm" id="qcopy">Kopiuj jako nową</button>${k.accepted?"":`<button class="btn sm" id="qok">Klient zaakceptował</button>`}`:""}
+    <button class="btn sm" id="dmail">Wyślij e-mailem</button><button class="btn-gold" id="dprint">Drukuj / Zapisz PDF</button><button class="btn sm" id="dclose">Zamknij</button></div>
+    <div class="doc">${pages}</div>`;
+  document.body.classList.add("docmode");dv.scrollTop=0;
+  const shut=()=>{document.body.classList.remove("docmode");dv.innerHTML=""};
+  dv.querySelector("#dclose").onclick=()=>{shut();if(r)openReno(r.id)};
+  dv.querySelector("#dprint").onclick=()=>{const t=document.title;document.title=quoteFileName(k).replace(/\.pdf$/,"");window.print();setTimeout(()=>document.title=t,1500)};
+  if(r){
+    dv.querySelector("#qcard").onclick=()=>{shut();openReno(r.id)};
+    dv.querySelector("#qedit").onclick=()=>{shut();openQuoteForm(r.id,k.id)};
+    dv.querySelector("#qcopy").onclick=()=>{shut();openQuoteForm(r.id,k.id,true)};
+    const ok=dv.querySelector("#qok");if(ok)ok.onclick=()=>{k.accepted=true;r.amount=c.after;setRStage(r,"realizacja");rlog(r,"Klient zaakceptował wycenę "+k.number+" – "+zl2(c.after)+" netto");
+      save();render();openQuote(k.id);toast(r.name+" → W realizacji. Kwota zlecenia wpisana z wyceny")};
+  }
+  bindMailButton(dv.querySelector("#dmail"),k,{to:(r&&r.email)||(k.data.client||{}).email||"",mail:quoteMail(k),
+    make:async()=>new File([await docPDF(quotePages(k))],quoteFileName(k),{type:"application/pdf"})});
 }
 
 /* ---------- okna ---------- */
@@ -2086,10 +2273,11 @@ function openDoc(id){
 }
 /* ---------- umowa e-mailem: plik PDF + Gmail (komputer) albo „Udostępnij” (telefon) ---------- */
 const loadJS=src=>new Promise((ok,err)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>err(new Error("load"));document.head.appendChild(s)});
-async function contractPDF(k){
+async function contractPDF(k){return docPDF(contractHTML(k.data))}
+async function docPDF(html){
   if(!window.html2canvas)await loadJS("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
   if(!window.jspdf)await loadJS("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
-  const box=document.createElement("div");box.className="doc pdfmode";box.innerHTML=contractHTML(k.data);document.body.appendChild(box);
+  const box=document.createElement("div");box.className="doc pdfmode";box.innerHTML=html;document.body.appendChild(box);
   try{
     if(document.fonts)await document.fonts.ready;
     await Promise.all([...box.querySelectorAll("img")].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));
@@ -2108,16 +2296,17 @@ const docFileName=k=>("Umowa "+k.number+" "+k.data.name).replace(/[\/\\:*?"<>|]+
 const contractMail=k=>({subject:`Umowa nr ${k.number} – EkoDomProjekt`,
   body:`Dzień dobry,\n\nw załączniku przesyłamy umowę nr ${k.number} na sprzedaż, dostawę i montaż klimatyzacji. Prosimy o zapoznanie się z jej treścią.\n\nJeśli masz pytania albo chcesz coś zmienić, odpowiedz na tę wiadomość lub zadzwoń: ${DOC_FIRM.phone}.\n\nPozdrawiamy serdecznie\nZespół EkoDomProjekt\ntel. ${DOC_FIRM.phone}\n${DOC_FIRM.www}`});
 const gmailURL=(to,m)=>"https://mail.google.com/mail/?authuser="+encodeURIComponent(DOC_FIRM.gmail)+"&view=cm&fs=1&to="+encodeURIComponent(to||"")+"&su="+encodeURIComponent(m.subject)+"&body="+encodeURIComponent(m.body);
-function bindMailButton(btn,k){
+function bindMailButton(btn,k,o){
+  o=o||{to:k.data.email||"",mail:contractMail(k),make:async()=>new File([await contractPDF(k)],docFileName(k),{type:"application/pdf"})};
   if(!btn)return;
   const phone=matchMedia("(pointer:coarse)").matches&&!!navigator.canShare;
   const label="Wyślij e-mailem";let file=null;
   const makeFile=async()=>{if(file)return file;btn.disabled=true;btn.textContent="Przygotowuję PDF…";
-    try{file=new File([await contractPDF(k)],docFileName(k),{type:"application/pdf"});return file}
+    try{file=await o.make();return file}
     catch(e){toast("Nie udało się zrobić pliku PDF – sprawdź internet i spróbuj jeszcze raz");return null}
     finally{btn.disabled=false;btn.textContent=label}};
   btn.onclick=async()=>{
-    const m=contractMail(k), to=k.data.email||"";
+    const m=o.mail, to=o.to;
     if(phone){
       /* Gmail na Androidzie skleja akapity w udostępnionym tekście (sprawdzone 2.12.2026) – Alicja woli tak niż wklejanie ze schowka */
       if(to)navigator.clipboard?.writeText(to).catch(()=>{});
@@ -2173,6 +2362,12 @@ document.addEventListener("click",e=>{
     save();const inDrawer=del.closest(".drawer"), inModal=del.closest(".wide-modal");render();
     if(inDrawer&&cl)openClient(cl.id);else if(inDrawer&&rc)openReno(rc.id);else if(inModal)close();toast("Usunięto z kalendarza");return}
   const ro=e.target.closest("[data-ropen]");if(ro){e.preventDefault();openReno(ro.dataset.ropen);return}
+  const qn=e.target.closest("[data-qnew]");if(qn){close();openQuoteForm(qn.dataset.qnew);return}
+  const qo=e.target.closest("[data-quote]");if(qo){close();openQuote(qo.dataset.quote);return}
+  const qd=e.target.closest("[data-qdel]");if(qd){e.stopPropagation();
+    if(!qd.dataset.sure){qd.dataset.sure="1";qd.textContent="Na pewno?";qd.classList.add("sure");setTimeout(()=>{if(qd.isConnected){delete qd.dataset.sure;qd.textContent="Usuń";qd.classList.remove("sure")}},3500);return}
+    const k=S.quotes.find(x=>x.id===qd.dataset.qdel);if(!k)return;S.quotes=S.quotes.filter(x=>x.id!==k.id);
+    const rc=reno(k.clientId);if(rc)rlog(rc,"Usunięto wycenę "+k.number);save();render();if(rc)openReno(rc.id);toast("Wycena usunięta");return}
   const t=e.target.closest("[data-act],[data-open],[data-done],[data-view-go]");if(!t)return;
   if(t.dataset.done&&EVD==="remonty"){e.stopPropagation();const ev=S.events.find(x=>x.id===t.dataset.done);if(!ev)return;ev.done=!ev.done;
     const rc=ev.clientId?reno(ev.clientId):null;if(rc)rlog(rc,(ev.done?"Zrobione: ":"Cofnięto zrobione: ")+ev.title);
