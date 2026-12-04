@@ -821,7 +821,7 @@ async function startSession(session){
   if(needPassword){needPassword=false;setTimeout(()=>{openPassword(true)},400)}
   setSync("Dane zapisują się we wspólnej bazie – widzi je cały zespół.");
   ensureMontazReminders();
-  render();
+  render();navPush();
 }
 $("#loginForm").addEventListener("submit",async ev=>{ev.preventDefault();
   const b=$("#lbtn");b.disabled=true;$("#lerr").hidden=true;
@@ -893,11 +893,16 @@ document.addEventListener("visibilitychange",async()=>{if(document.hidden||!COMP
   if(Date.now()-lastPull<20000)return;lastPull=Date.now();try{await flush();await loadAll();render()}catch(e){}});
 
 /* ---------- widoki ---------- */
-function setView(v){view=v;try{localStorage.setItem(KEY+"-view",v)}catch(e){}history.replaceState(null,"","#"+v);render();window.scrollTo(0,0)}
+/* „Wstecz” w przeglądarce: każda zmiana zakładki i działu to osobny krok w historii (Alicja 4.12.2026) */
+function navPush(){const h=DEPT?"#"+view:"#dzialy";const st={crm:1,v:view,d:DEPT};if(history.state&&history.state.crm&&history.state.v===view&&history.state.d===DEPT)return;if(history.state&&history.state.crm)history.pushState(st,"",h);else history.replaceState(st,"",h)}
+function setView(v){view=v;try{localStorage.setItem(KEY+"-view",v)}catch(e){}render();navPush();window.scrollTo(0,0)}
+window.addEventListener("popstate",e=>{const s=e.state;if(!COMPANY||!s||!s.crm)return;
+  if(layer.innerHTML)close();document.body.classList.remove("docmode");
+  DEPT=s.d||null;if(DEPT)useDept(DEPT);view=s.v||(DEPT==="remonty"?"remonty":"dzis");render();window.scrollTo(0,0)});
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
 
 const RENO_VIEWS=["remonty","kalendarz","notatnik"];
-function setDept(d){DEPT=d;if(d)useDept(d);view=d==="remonty"?"remonty":"dzis";if(d)history.replaceState(null,"","#"+view);render();window.scrollTo(0,0)}
+function setDept(d){DEPT=d;if(d)useDept(d);view=d==="remonty"?"remonty":"dzis";render();navPush();window.scrollTo(0,0)}
 function render(){
   document.body.classList.toggle("pick",!DEPT);
   document.body.classList.toggle("dept-klima",DEPT==="klima");
@@ -1401,7 +1406,7 @@ function openQuoteForm(cid,qid,copy){
   const r=reno(cid);if(!r)return;
   const old=qid?S.quotes.find(k=>k.id===qid):null;
   const last=S.quotes.slice().sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))[0];
-  const d=old?JSON.parse(JSON.stringify(old.data)):{title:"",date:TODAY,address:[r.address,r.city].filter(Boolean).join(", "),items:[{name:"",unit:"m²",qty:"",price:""}],discount:0,vat:last?last.data.vat:"netto",terms:QTERMS,intro:""};
+  const d=old?JSON.parse(JSON.stringify(old.data)):{title:"",date:TODAY,address:[r.address,r.city].filter(Boolean).join(", "),items:[{sec:true,name:""},{name:"",unit:"m²",qty:"",price:""}],discount:0,vat:last?last.data.vat:"netto",terms:QTERMS,intro:""};
   if(copy)d.date=TODAY;
   const mem=qMemory();
   const sc=openLayer(`<div class="modal wide-modal qmodal" role="dialog" aria-label="Wycena">
@@ -1414,7 +1419,7 @@ function openQuoteForm(cid,qid,copy){
       <div class="field"><label>Pozycje kosztorysu</label>
         <div class="qhead"><span>Opis prac / materiału</span><span>J.m.</span><span>Ilość</span><span>Cena jedn. netto</span><span>Wartość</span><span></span></div>
         <div id="qrows"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sm dark" id="qadd">+ Pozycja</button><button type="button" class="btn sm" id="qsec">+ Część (np. Łazienka, Materiały)</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn sm" id="qsec">+ Część (np. Łazienka, Materiały)</button><button type="button" class="btn sm dark" id="qadd">+ Pozycja</button></div>
         <datalist id="qmem">${Object.keys(mem).map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist></div>
       <div class="two"><div class="field"><label for="qdisc">Rabat (%)</label><input id="qdisc" inputmode="decimal" value="${d.discount||""}" placeholder="0"></div>
         <div class="field"><label for="qvat">VAT</label><select id="qvat">${Object.entries(QVAT).map(([k,v])=>`<option value="${k}" ${k===d.vat?"selected":""}>${v}</option>`).join("")}</select></div></div>
@@ -2409,7 +2414,7 @@ window.addEventListener("hashchange",()=>{const v=location.hash.slice(1);if(COMP
     if(event==="PASSWORD_RECOVERY")needPassword=true;
     if(event==="SIGNED_IN"&&session&&!COMPANY&&!loginEl.hidden&&!$("#lbtn").disabled)startSession(session);
   });
-  if(location.hash.includes("access_token"))history.replaceState(null,"",location.pathname+"#dzis");
+  if(location.hash.includes("access_token"))history.replaceState(history.state,"",location.pathname+"#dzialy");
 })();
 })();
 </script>
