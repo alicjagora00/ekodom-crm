@@ -1383,6 +1383,8 @@ function openReno(id){
 }
 
 /* ===================== WYCENY (kosztorysy) – Remonty i wykończenia (4.12.2026) ===================== */
+/* adres firmy na wycenach remontów (umowy klimatyzacji zostają z DOC_FIRM.street – Alicja 4.12.2026) */
+const RENO_STREET="ul. Turkusowa 2, 20-572 Lublin";
 const QUNITS=["m²","mb","szt.","kpl","godz.","m³","usł."];
 const QVAT={netto:"bez VAT – tylko kwoty netto","8":"VAT 8%","23":"VAT 23%"};
 const QTERMS="Wycena ważna 30 dni od daty jej sporządzenia.\nPrzewidywany termin realizacji: do uzgodnienia.\nWycena obejmuje zakres prac wymieniony powyżej. Prace dodatkowe wycenimy osobno, po uzgodnieniu z Klientem.";
@@ -1468,7 +1470,7 @@ function quotePages(k){
   const d=k.data,c=qCalc(d),cl=d.client||{};
   const pct=n=>String(n).replace(".",",")+"%";
   const head=`<div class="runhead">EkoDomProjekt · Remonty i wykończenia · Wycena nr ${esc(k.number)}</div>`;
-  const firm=`<b>${DOC_FIRM.name}</b><br>${DOC_FIRM.street}<br>NIP: ${DOC_FIRM.nip}<br>tel. ${DOC_FIRM.phone} · ${DOC_FIRM.email}`;
+  const firm=`<b>${DOC_FIRM.name}</b><br>${RENO_STREET}<br>NIP: ${DOC_FIRM.nip}<br>tel. ${DOC_FIRM.phone} · ${DOC_FIRM.email}`;
   const who=`<b>${esc(cl.name||"")}</b>${cl.address||cl.city?"<br>"+esc([cl.address,cl.city].filter(Boolean).join(", ")):""}${cl.phone?"<br>tel. "+esc(cl.phone):""}${cl.email?"<br>"+esc(cl.email):""}`;
   const first=`<img class="logo" src="${DOC_FIRM.logo}" alt="EkoDomProjekt"><h1>WYCENA${d.title?" – "+esc(d.title).toUpperCase():""}</h1><div class="subt">Remonty i wykończenia · nr ${esc(k.number)}</div>
     <div class="qparties"><div><div class="ql">Wykonawca</div>${firm}</div><div><div class="ql">Klient</div>${who}</div></div>
