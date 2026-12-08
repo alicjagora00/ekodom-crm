@@ -293,9 +293,9 @@ body.docmode{overflow:hidden}
 .newnote{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px}
 .newnote textarea{border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:10px;min-height:70px;resize:vertical}
 .newnote .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
-.hgrid{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr 1fr 2fr;gap:10px}
+.hgrid{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr 2fr;gap:10px}
 .hgrid .hwide{grid-column:1/-1}
-@media(max-width:760px){.hgrid{grid-template-columns:1fr 1fr}.hgrid .field:first-child,.hgrid .field:nth-child(6){grid-column:1/-1}}
+@media(max-width:760px){.hgrid{grid-template-columns:1fr 1fr}.hgrid .field:first-child,.hgrid .field:nth-child(5){grid-column:1/-1}}
 .hrow{cursor:pointer}.hrow:hover td,.tbl tr.on td{background:rgba(201,162,76,.12)}
 
 /* Okna */
@@ -1273,7 +1273,6 @@ function renderHours(){
       <div class="field"><label for="hd">Dzień *</label><input id="hd" type="date" required value="${f.date}"></div>
       <div class="field"><label for="hfrom">Od *</label><input id="hfrom" type="time" required value="${f.from}"></div>
       <div class="field"><label for="hto">Do *</label><input id="hto" type="time" required value="${f.to}"></div>
-      <div class="field"><label for="hb">Przerwa (min)</label><input id="hb" type="number" min="0" step="5" inputmode="numeric" value="${+f.brk||0}"></div>
       <div class="field"><label for="hc">Budowa / klient</label><select id="hc"><option value="">— bez przypisania —</option>${sites.map(r=>`<option value="${r.id}" ${r.id===f.clientId?"selected":""}>${esc(r.name)}${r.city?" ("+esc(r.city)+")":""}</option>`).join("")}</select></div>
       <div class="field hwide"><label for="hn">Uwagi</label><input id="hn" autocomplete="off" value="${esc(f.note)}" placeholder="Np. dojazd, nadgodziny"></div>
     </div>
@@ -1285,12 +1284,12 @@ function renderHours(){
     <tr><td><b>Razem</b></td><td></td><td class="num"><b>${fmtH(total)}</b></td><td class="num">${decH(total)} h</td></tr></tbody></table></div>`:`<p class="empty">W tym miesiącu nie ma jeszcze wpisów.</p>`}
   </section>
   ${inM.length?`<section class="panel"><header><h2>Wpisy${ui.hWho?" · "+esc(ui.hWho):""}</h2>${ui.hWho?`<button type="button" class="btn sm" id="hAll">Pokaż wszystkich</button>`:`<span class="count">${list.length}</span>`}</header>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>Dzień</th><th>Pracownik</th><th>Od – do</th><th class="num">Przerwa</th><th class="num">Godziny</th><th>Budowa</th><th>Uwagi</th><th></th></tr></thead><tbody>
-    ${list.map(h=>`<tr${h.id===ui.hEdit?' class="on"':""}><td>${DOW[parse(h.date).getDay()].slice(0,3)} ${h.date.slice(8)}.${h.date.slice(5,7)}</td><td>${esc(h.worker)}</td><td>${h.from} – ${h.to}</td><td class="num">${h.brk?h.brk+" min":"—"}</td><td class="num"><b>${fmtH(hMin(h))}</b></td><td>${esc(site(h.clientId))}</td><td>${esc(h.note)}</td>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>Dzień</th><th>Pracownik</th><th>Od – do</th><th class="num">Godziny</th><th>Budowa</th><th>Uwagi</th><th></th></tr></thead><tbody>
+    ${list.map(h=>`<tr${h.id===ui.hEdit?' class="on"':""}><td>${DOW[parse(h.date).getDay()].slice(0,3)} ${h.date.slice(8)}.${h.date.slice(5,7)}</td><td>${esc(h.worker)}</td><td>${h.from} – ${h.to}</td><td class="num"><b>${fmtH(hMin(h))}</b></td><td>${esc(site(h.clientId))}</td><td>${esc(h.note)}</td>
       <td><button type="button" class="btn sm" data-he="${h.id}">Popraw</button> <button type="button" class="btn sm danger" data-hx="${h.id}">Usuń</button></td></tr>`).join("")}
     </tbody></table></div></section>`:""}`;
-  const calc=()=>{$("#hcalc").textContent=fmtH(hMin({from:$("#hfrom").value,to:$("#hto").value,brk:$("#hb").value}))};
-  ["#hfrom","#hto","#hb"].forEach(s=>$(s).addEventListener("input",calc));calc();
+  const calc=()=>{$("#hcalc").textContent=fmtH(hMin({from:$("#hfrom").value,to:$("#hto").value,brk:0}))};
+  ["#hfrom","#hto"].forEach(s=>$(s).addEventListener("input",calc));calc();
   $("#hPrev").onclick=()=>{ui.hMonth=shift(-1);renderHours()};
   $("#hNext").onclick=()=>{ui.hMonth=shift(1);renderHours()};
   const ca=$("#hCancel");if(ca)ca.onclick=()=>{ui.hEdit=null;renderHours()};
@@ -1301,7 +1300,7 @@ function renderHours(){
     if(b.dataset.sure){S.hours=S.hours.filter(x=>x.id!==b.dataset.hx);if(ui.hEdit===b.dataset.hx)ui.hEdit=null;save();renderHours();toast("Wpis usunięty");return}
     b.dataset.sure="1";b.textContent="Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},3000)});
   $("#hf").addEventListener("submit",ev=>{ev.preventDefault();
-    const v={worker:$("#hw").value.trim().replace(/\s+/g," "),date:$("#hd").value,from:$("#hfrom").value,to:$("#hto").value,brk:Math.max(0,parseInt($("#hb").value)||0),clientId:$("#hc").value,note:$("#hn").value.trim()};
+    const v={worker:$("#hw").value.trim().replace(/\s+/g," "),date:$("#hd").value,from:$("#hfrom").value,to:$("#hto").value,brk:0,clientId:$("#hc").value,note:$("#hn").value.trim()};
     if(!v.worker||!v.date||!v.from||!v.to){toast("Uzupełnij pracownika, dzień i godziny");return}
     const same=names.find(n=>n.toLowerCase()===v.worker.toLowerCase());if(same)v.worker=same;
     if(!hMin(v)){toast("Sprawdź godziny – wychodzi 0 h");return}
