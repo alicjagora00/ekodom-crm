@@ -301,6 +301,10 @@ body.docmode{overflow:hidden}
 .wmonth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 8px}.wmonth b{min-width:120px;text-align:center}.wmonth .wtot{margin-left:auto;font-weight:600}
 .wlist{display:flex;flex-direction:column;gap:6px}.wrow{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px 11px}.wrow.on{background:rgba(201,162,76,.12)}.wrow .s{font-size:13px;color:var(--ink-soft);margin-top:2px}.wbtn{display:flex;gap:6px;flex-shrink:0}
 @media(max-width:760px){.wrow{flex-direction:column;align-items:stretch}.wbtn{justify-content:flex-end}}
+.paybox{margin-top:18px;border-color:#C9A24C}
+.hrow{cursor:pointer}.hrow:hover td{background:rgba(201,162,76,.12)}
+.payrate{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.payrate label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin-right:auto}.payrate input{width:110px;border:1px solid var(--line);border-radius:4px;padding:8px 10px;background:var(--card)}
+.paylines>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}.paylines .paynet{border-bottom:0;font-size:18px;padding-top:8px}.paylines .paynet b{color:#1D5A3D}
 
 /* Okna */
 .scrim{position:fixed;inset:0;background:rgba(10,30,20,.45);z-index:50;display:flex;justify-content:flex-end}
@@ -659,7 +663,7 @@ const user=id=>USERS.find(u=>u.id===id)||NOBODY;
 
 let S={clients:[],events:[],notes:[],calcs:[],contracts:[],reno:[],quotes:[],ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},me:null};
 /* Działy: null = ekran wyboru. S.events / S.notes wskazują zawsze na kalendarz i notatnik bieżącego działu (EVD). */
-let DEPT=null,EVD="klima",HOURS_OK=true;
+let DEPT=null,EVD="klima",HOURS_OK=true,PAY_OK=true;
 const DEPTS={klima:"Klimatyzacja",remonty:"Remonty i wykończenia"};
 function syncDept(){S.ev[EVD]=S.events;S.nt[EVD]=S.notes}
 function useDept(d){syncDept();EVD=d;S.events=S.ev[d];S.notes=S.nt[d]}
@@ -679,10 +683,10 @@ const REGIONS=[{id:"lub",name:"Województwo lubelskie"},{id:"poza",name:"Poza lu
 const dateOf=ts=>ts?String(ts).slice(0,10):TODAY;
 async function loadAll(){
   const q=t=>sb.from(t).select("*");
-  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq,rh,rw]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
-    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance"),q("reno_quotes"),q("reno_hours"),q("reno_workers")]);
+  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq,rh,rw,wp,ra]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
+    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance"),q("reno_quotes"),q("reno_hours"),q("reno_workers"),q("reno_worker_pay"),q("reno_advances")]);
   for(const r of [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq])if(r.error)throw r.error;
-  HOURS_OK=!rh.error&&!rw.error;
+  HOURS_OK=!rh.error&&!rw.error;PAY_OK=!wp.error&&!ra.error;
   as.data.forEach(a=>{if(a.key==="pricelist"&&Array.isArray(a.value))HAIER=a.value;if(a.key==="stamp"&&typeof a.value==="string")DOC_FIRM.stamp=a.value});
   const company=co.data[0];if(!company)throw new Error("Twoje konto nie jest przypisane do firmy.");
   COMPANY=company.id;FIRM.name=company.name;FIRM.phone=company.phone||FIRM.phone;FIRM.reviewLink=company.review_link||FIRM.reviewLink;
@@ -697,8 +701,8 @@ async function loadAll(){
       price:f.price!=null?+f.price:null,cost:f.cost!=null?+f.cost:null,qty:f.qty||1,soldDate:f.sold_date||null,history:hist[c.id]||[]}}),
     events:[],notes:[],quotes:rq.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",number:k.number,seq:k.seq,data:k.data||{},accepted:!!k.accepted,date:dateOf(k.created_at),createdAt:k.created_at})),
     ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},
-    workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at})),
-    workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at})),
+    workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at,rate:(p=>p&&p.rate!=null?+p.rate:null)((wp.data||[]).find(p=>p.worker_id===w.id))})),
+    advances:(ra.data||[]).map(a=>({id:a.id,workerId:a.worker_id,date:a.date,amount:+a.amount||0,note:a.note||"",who:a.author||"",createdAt:a.created_at})),
     hours:(rh.data||[]).map(h=>({id:h.id,worker:h.worker,date:h.date,from:String(h.time_from).slice(0,5),to:String(h.time_to).slice(0,5),brk:+h.break_min||0,clientId:h.client_id||"",note:h.note||"",who:h.author||"",createdAt:h.created_at})),
     reno:rc.data.map(r=>({id:r.id,name:r.name,phone:r.phone||"",email:r.email||"",address:r.address||"",city:r.city||"",desc:r.description||"",stage:r.stage||"kontakt",
       assigned:r.assigned_to||"",history:Array.isArray(r.history)?r.history:[],created:dateOf(r.created_at),createdAt:r.created_at,
@@ -718,8 +722,10 @@ async function loadAll(){
 let snap={},flushing=false,again=false;
 function rowsFromState(){
   syncDept();
-  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},reno_quotes:{},reno_hours:{},reno_workers:{},events:{},notes:{},calculations:{},contracts:{}};
-  (S.workers||[]).forEach(w=>{if(!w.createdAt)w.createdAt=new Date().toISOString();out.reno_workers[w.id]={id:w.id,company_id:COMPANY,name:w.name,created_at:w.createdAt}});
+  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},reno_quotes:{},reno_hours:{},reno_workers:{},reno_worker_pay:{},reno_advances:{},events:{},notes:{},calculations:{},contracts:{}};
+  (S.workers||[]).forEach(w=>{if(!w.createdAt)w.createdAt=new Date().toISOString();out.reno_workers[w.id]={id:w.id,company_id:COMPANY,name:w.name,created_at:w.createdAt};
+    if(canFin()&&PAY_OK&&w.rate!=null)out.reno_worker_pay[w.id]={worker_id:w.id,company_id:COMPANY,rate:w.rate}});
+  if(canFin()&&PAY_OK)(S.advances||[]).forEach(a=>{if(!a.createdAt)a.createdAt=new Date().toISOString();out.reno_advances[a.id]={id:a.id,company_id:COMPANY,worker_id:a.workerId,date:a.date,amount:a.amount,note:a.note||null,author:a.who||null,created_at:a.createdAt}});
   (S.hours||[]).forEach(h=>{if(!h.createdAt)h.createdAt=new Date().toISOString();out.reno_hours[h.id]={id:h.id,company_id:COMPANY,worker:h.worker,date:h.date,time_from:h.from,time_to:h.to,break_min:h.brk||0,client_id:h.clientId||null,note:h.note||null,author:h.who||null,created_at:h.createdAt}});
   (S.reno||[]).forEach(r=>{if(!r.createdAt)r.createdAt=new Date().toISOString();
     out.reno_clients[r.id]={id:r.id,company_id:COMPANY,name:r.name,phone:r.phone||null,email:r.email||null,address:r.address||null,city:r.city||null,description:r.desc||null,
@@ -753,11 +759,11 @@ async function flush(){
   flushing=true;setSync("Zapisuję…");
   try{
     const rows=rowsFromState();
-    for(const t of ["clients","client_finance","reno_clients","reno_finance","reno_quotes","reno_workers","reno_hours","events","notes","calculations","contracts"]){
+    for(const t of ["clients","client_finance","reno_clients","reno_finance","reno_quotes","reno_workers","reno_hours","reno_worker_pay","reno_advances","events","notes","calculations","contracts"]){
       const changed=Object.keys(rows[t]).filter(id=>(snap[t]||{})[id]!==JSON.stringify(rows[t][id])).map(id=>rows[t][id]);
       if(changed.length){const {error}=await sb.from(t).upsert(changed);if(error)throw error;
-        changed.forEach(r=>{(snap[t]=snap[t]||{})[r.id||r.client_id]=JSON.stringify(r)})}
-      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"||t==="reno_quotes"||t==="reno_hours"||t==="reno_workers"){
+        changed.forEach(r=>{(snap[t]=snap[t]||{})[r.id||r.client_id||r.worker_id]=JSON.stringify(r)})}
+      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"||t==="reno_quotes"||t==="reno_hours"||t==="reno_workers"||t==="reno_advances"){
         const gone=Object.keys(snap[t]||{}).filter(id=>!rows[t][id]);
         if(gone.length){const {error}=await sb.from(t).delete().in("id",gone);if(error)throw error;gone.forEach(id=>delete snap[t][id])}
       }
@@ -1266,6 +1272,23 @@ function syncWorkers(){S.hours=S.hours||[];S.workers=S.workers||[];let add=false
   if(add&&HOURS_OK)save()}
 const dni=n=>n===1?"1 dzień":n+" dni";
 const workerHours=w=>S.hours.filter(h=>sameName(h.worker,w.name));
+/* Wypłaty (9.12.2026): stawka zł/h × godziny w miesiącu − zaliczki z tego miesiąca. Tylko dla osób z dostępem do finansów. */
+const PAYV=()=>canFin()&&PAY_OK;
+const zlg=n=>(Math.round(n*100)/100).toLocaleString("pl-PL",{minimumFractionDigits:Math.round(n*100)%100?2:0,maximumFractionDigits:2})+" zł";
+function payOf(w,m){const min=workerHours(w).filter(h=>h.date.slice(0,7)===m).reduce((a,h)=>a+hMin(h),0);
+  const advs=(S.advances||[]).filter(a=>a.workerId===w.id&&a.date.slice(0,7)===m).sort((a,b)=>a.date.localeCompare(b.date));
+  const gross=w.rate!=null?Math.round(min/60*w.rate*100)/100:null,adv=advs.reduce((a,x)=>a+x.amount,0);
+  return {min,gross,advs,adv,net:gross!=null?Math.round((gross-adv)*100)/100:null}}
+function payTable(m,forPrint){const ws=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl")).map(w=>[w,payOf(w,m)]).filter(([w,p])=>p.min||p.adv);
+  if(!ws.length)return forPrint?"<p>Brak godzin i zaliczek w tym miesiącu.</p>":`<p class="empty">W tym miesiącu nie ma godzin ani zaliczek.</p>`;
+  const T={min:0,gross:0,adv:0,net:0};ws.forEach(([w,p])=>{T.min+=p.min;T.gross+=p.gross||0;T.adv+=p.adv;T.net+=p.net??-p.adv});
+  return `<div class="tblwrap"><table class="tbl"><thead><tr><th>Pracownik</th><th class="num">Godziny</th><th class="num">Stawka</th><th class="num">Za godziny</th><th class="num">Zaliczki</th><th class="num">Do wypłaty</th></tr></thead><tbody>
+  ${ws.map(([w,p])=>`<tr${forPrint?"":` class="hrow" data-wopen="${w.id}"`}><td><b>${esc(w.name)}</b></td><td class="num">${decH(p.min)} h</td><td class="num">${w.rate!=null?zlg(w.rate)+"/h":forPrint?"—":`<span style="color:#B3261E">wpisz stawkę</span>`}</td><td class="num">${p.gross!=null?zlg(p.gross):"—"}</td><td class="num">${p.adv?"− "+zlg(p.adv):"—"}</td><td class="num"><b>${p.net!=null?zlg(p.net):"—"}</b></td></tr>`).join("")}
+  <tr><td><b>Razem</b></td><td class="num"><b>${decH(T.min)} h</b></td><td></td><td class="num"><b>${zlg(T.gross)}</b></td><td class="num"><b>${T.adv?"− "+zlg(T.adv):"—"}</b></td><td class="num"><b>${zlg(T.net)}</b></td></tr></tbody></table></div>`}
+function printPay(m){const wnd=window.open("","_blank");if(!wnd){toast("Przeglądarka zablokowała okno wydruku");return}
+  const det=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl")).map(w=>[w,payOf(w,m)]).filter(([w,p])=>p.advs.length).map(([w,p])=>`<p><b>${esc(w.name)}</b> – zaliczki: ${p.advs.map(a=>hDay(a.date)+" "+zlg(a.amount)+(a.note?" ("+esc(a.note)+")":"")).join(", ")}</p>`).join("");
+  wnd.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Wypłaty ${hMonthName(m)}</title><style>body{font-family:Roboto,Arial,sans-serif;color:#0F3424;margin:30px}h1{font-size:22px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}th,td{border-bottom:1px solid #ccc;padding:7px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#555}.num{text-align:right}p{font-size:13px;margin:4px 0}</style></head><body>
+    <h1>Wypłaty pracowników – ${hMonthName(m)}</h1><div style="color:#555;font-size:13px">${esc(FIRM.name||"")} · remonty i wykończenia · wydruk ${human(TODAY)} ${TODAY.slice(0,4)}</div>${payTable(m,true)}${det}<script>print()<\/script></body></html>`);wnd.document.close()}
 function renderHours(){
   if(!HOURS_OK){app.innerHTML=`<div class="head"><h1>Godziny pracy</h1></div><p class="empty">Ta zakładka jeszcze nie działa – brakuje tabeli w bazie. Daj znać Claude.</p>`;return}
   syncWorkers();
@@ -1283,8 +1306,11 @@ function renderHours(){
     <div class="tools" style="margin:0"><button type="button" class="btn sm" id="hPrev" aria-label="Poprzedni miesiąc">‹</button><b style="min-width:130px;text-align:center">${hMonthName(m)}</b><button type="button" class="btn sm" id="hNext" aria-label="Następny miesiąc">›</button>
     <button type="button" class="btn-gold" id="wNew">Nowy pracownik <span class="ar">+</span></button></div></div>
   ${ws.length?`<div class="wgrid">${cards}</div>
-  <p class="hint" style="margin-top:14px">Razem w miesiącu (${hMonthName(m)}): <b>${fmtH(total)}</b> · ${decH(total)} h</p>`
+  <p class="hint" style="margin-top:14px">Razem w miesiącu (${hMonthName(m)}): <b>${fmtH(total)}</b> · ${decH(total)} h</p>
+  ${PAYV()?`<section class="panel" style="margin-top:18px"><header><h2>Wypłaty · ${hMonthName(m)}</h2><button type="button" class="btn sm" id="wPrint">Drukuj / PDF</button></header>
+    ${payTable(m)}<p class="hint" style="margin:8px 2px 0">Godziny × stawka za godzinę − zaliczki wzięte w tym miesiącu. Stawkę i zaliczki wpisujesz w karcie pracownika. Widzi tylko biuro i właściciel.</p></section>`:""}`
   :`<p class="empty">Nie ma jeszcze pracowników. Kliknij „Nowy pracownik”, wpisz imię, a potem w jego karcie dopisuj godziny.</p>`}`;
+  const pp=$("#wPrint");if(pp)pp.onclick=()=>printPay(m);
   $("#hPrev").onclick=()=>{ui.hMonth=hShift(m,-1);renderHours()};
   $("#hNext").onclick=()=>{ui.hMonth=hShift(m,1);renderHours()};
   $("#wNew").onclick=newWorker;
@@ -1331,12 +1357,36 @@ function openWorker(id,keepScroll){
         <div><b>${hDay(h.date)}</b> · ${h.from}–${h.to} · <b>${fmtH(hMin(h))}</b>${h.clientId&&reno(h.clientId)?`<div class="s">${esc(hSite(h.clientId))}</div>`:""}${h.note?`<div class="s">${esc(h.note)}</div>`:""}</div>
         <div class="wbtn"><button type="button" class="btn sm" data-he="${h.id}">Popraw</button><button type="button" class="btn sm danger" data-hx="${h.id}">Usuń</button></div></div>`).join("")}</div>`
       :`<p class="empty">W tym miesiącu brak wpisów.</p>`}
+      ${PAYV()?(p=>`<div class="contactbox paybox"><div class="eyebrow">Rozliczenie · ${hMonthName(m)} · widzi tylko biuro</div>
+        <div class="payrate"><label for="wRate">Stawka za godzinę</label><input id="wRate" type="number" min="0" step="0.5" inputmode="decimal" value="${w.rate??""}" placeholder="np. 30"><span>zł/h</span></div>
+        <div class="paylines">
+          <div><span>Godziny</span><b>${decH(p.min)} h</b></div>
+          <div><span>Za godziny${w.rate!=null?" ("+decH(p.min)+" × "+zlg(w.rate)+")":""}</span><b>${p.gross!=null?zlg(p.gross):"wpisz stawkę"}</b></div>
+          <div><span>Zaliczki w tym miesiącu</span><b>${p.adv?"− "+zlg(p.adv):"0 zł"}</b></div>
+          <div class="paynet"><span>Do wypłaty</span><b>${p.net!=null?zlg(p.net):"—"}</b></div>
+        </div>
+        ${p.advs.length?`<div class="wlist">${p.advs.map(a=>`<div class="wrow"><div><b>${hDay(a.date)}</b> · zaliczka <b>${zlg(a.amount)}</b>${a.note?`<div class="s">${esc(a.note)}</div>`:""}</div><div class="wbtn"><button type="button" class="btn sm danger" data-ax="${a.id}">Usuń</button></div></div>`).join("")}</div>`:""}
+        <form id="af" class="hgrid">
+          <div class="field"><label for="aamt">Zaliczka (zł)</label><input id="aamt" type="number" min="0" step="1" inputmode="decimal" required placeholder="np. 200"></div>
+          <div class="field"><label for="adate">Dzień</label><input id="adate" type="date" required value="${m===TODAY.slice(0,7)?TODAY:m+"-01"}"></div>
+          <div class="field" style="justify-content:flex-end"><button class="btn dark" type="submit">Dodaj zaliczkę</button></div>
+          <div class="field hwide"><label for="anote">Uwagi</label><input id="anote" autocomplete="off" placeholder="Np. na paliwo"></div>
+        </form></div>`)(payOf(w,m)):""}
     </div></aside>`);
   const dr=sc.querySelector(".drawer");if(st)dr.scrollTop=st;
   const g=s=>sc.querySelector(s);
   const calc=()=>{g("#hcalc").textContent=fmtH(hMin({from:g("#hfrom").value,to:g("#hto").value}))};
   ["#hfrom","#hto"].forEach(s=>g(s).addEventListener("input",calc));calc();
   const re=(k)=>{renderHours();openWorker(id,k)};
+  const rt=g("#wRate");if(rt)rt.addEventListener("change",()=>{const v=parseFloat(String(rt.value).replace(",","."));w.rate=isNaN(v)||v<0?null:Math.round(v*100)/100;save();re(true);toast(w.rate!=null?"Stawka: "+zlg(w.rate)+"/h":"Usunięto stawkę")});
+  const af=g("#af");if(af)af.addEventListener("submit",ev=>{ev.preventDefault();const v=parseFloat(String(g("#aamt").value).replace(",","."));
+    if(!(v>0)||!g("#adate").value){toast("Wpisz kwotę zaliczki");return}
+    S.advances=S.advances||[];S.advances.push({id:uid(),workerId:w.id,date:g("#adate").value,amount:Math.round(v*100)/100,note:g("#anote").value.trim(),who:S.me});
+    if(g("#adate").value.slice(0,7)!==m)ui.hMonth=g("#adate").value.slice(0,7);
+    save();re(true);toast("Zaliczka "+zlg(v)+" zapisana")});
+  sc.querySelectorAll("[data-ax]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.sure){S.advances=S.advances.filter(x=>x.id!==b.dataset.ax);save();re(true);toast("Zaliczka usunięta");return}
+    b.dataset.sure="1";b.textContent="Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},3000)});
   g("#wPrev").onclick=()=>{ui.hMonth=hShift(m,-1);re(true)};
   g("#wNext").onclick=()=>{ui.hMonth=hShift(m,1);re(true)};
   const ca=g("#hCancel");if(ca)ca.onclick=()=>{ui.hEdit=null;re()};
@@ -1348,7 +1398,7 @@ function openWorker(id,keepScroll){
     if(S.workers.some(x=>x!==w&&sameName(x.name,n))){toast("Taki pracownik już jest");return}
     all.forEach(h=>h.worker=n);w.name=n;save();re(true);toast("Zmieniono imię")};
   g("#wDel").onclick=()=>{const b=g("#wDel");
-    if(b.dataset.sure){S.hours=S.hours.filter(h=>!sameName(h.worker,w.name));S.workers=S.workers.filter(x=>x!==w);save();close();renderHours();toast("Pracownik usunięty");return}
+    if(b.dataset.sure){S.hours=S.hours.filter(h=>!sameName(h.worker,w.name));S.workers=S.workers.filter(x=>x!==w);S.advances=(S.advances||[]).filter(a=>a.workerId!==w.id);save();close();renderHours();toast("Pracownik usunięty");return}
     b.dataset.sure="1";b.textContent=all.length?"Usunąć z "+all.length+" wpisami?":"Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},4000)};
   g("#hf").addEventListener("submit",ev=>{ev.preventDefault();
     const v={worker:w.name,date:g("#hd").value,from:g("#hfrom").value,to:g("#hto").value,brk:0,clientId:g("#hc").value,note:g("#hn").value.trim()};
