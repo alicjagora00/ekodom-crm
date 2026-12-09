@@ -293,10 +293,14 @@ body.docmode{overflow:hidden}
 .newnote{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px}
 .newnote textarea{border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:10px;min-height:70px;resize:vertical}
 .newnote .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
-.hgrid{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr 2fr;gap:10px}
+.hgrid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}
 .hgrid .hwide{grid-column:1/-1}
-@media(max-width:760px){.hgrid{grid-template-columns:1fr 1fr}.hgrid .field:first-child,.hgrid .field:nth-child(5){grid-column:1/-1}}
-.hrow{cursor:pointer}.hrow:hover td,.tbl tr.on td{background:rgba(201,162,76,.12)}
+@media(max-width:760px){.hgrid{grid-template-columns:1fr 1fr}.hgrid .field:first-child{grid-column:1/-1}}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.wcard .t{font-size:17px}.wcard .wsum{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px}.wcard .wsum b{font-size:22px;color:#1D5A3D}.wcard .wsum span{font-size:13px;color:var(--ink-soft)}
+.wmonth{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 8px}.wmonth b{min-width:120px;text-align:center}.wmonth .wtot{margin-left:auto;font-weight:600}
+.wlist{display:flex;flex-direction:column;gap:6px}.wrow{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px 11px}.wrow.on{background:rgba(201,162,76,.12)}.wrow .s{font-size:13px;color:var(--ink-soft);margin-top:2px}.wbtn{display:flex;gap:6px;flex-shrink:0}
+@media(max-width:760px){.wrow{flex-direction:column;align-items:stretch}.wbtn{justify-content:flex-end}}
 
 /* Okna */
 .scrim{position:fixed;inset:0;background:rgba(10,30,20,.45);z-index:50;display:flex;justify-content:flex-end}
@@ -675,10 +679,10 @@ const REGIONS=[{id:"lub",name:"Województwo lubelskie"},{id:"poza",name:"Poza lu
 const dateOf=ts=>ts?String(ts).slice(0,10):TODAY;
 async function loadAll(){
   const q=t=>sb.from(t).select("*");
-  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq,rh]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
-    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance"),q("reno_quotes"),q("reno_hours")]);
+  const [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq,rh,rw]=await Promise.all([q("companies"),q("profiles"),q("clients"),q("client_finance"),
+    sb.from("client_history").select("*").order("created_at",{ascending:true}),q("events"),q("notes"),q("calculations"),q("contracts"),q("app_assets"),q("reno_clients"),q("reno_finance"),q("reno_quotes"),q("reno_hours"),q("reno_workers")]);
   for(const r of [co,pr,cl,fi,hi,ev,no,ka,um,as,rc,rf,rq])if(r.error)throw r.error;
-  HOURS_OK=!rh.error;
+  HOURS_OK=!rh.error&&!rw.error;
   as.data.forEach(a=>{if(a.key==="pricelist"&&Array.isArray(a.value))HAIER=a.value;if(a.key==="stamp"&&typeof a.value==="string")DOC_FIRM.stamp=a.value});
   const company=co.data[0];if(!company)throw new Error("Twoje konto nie jest przypisane do firmy.");
   COMPANY=company.id;FIRM.name=company.name;FIRM.phone=company.phone||FIRM.phone;FIRM.reviewLink=company.review_link||FIRM.reviewLink;
@@ -693,6 +697,8 @@ async function loadAll(){
       price:f.price!=null?+f.price:null,cost:f.cost!=null?+f.cost:null,qty:f.qty||1,soldDate:f.sold_date||null,history:hist[c.id]||[]}}),
     events:[],notes:[],quotes:rq.data.map(k=>({id:k.id,clientId:k.client_id||"",who:k.author||"",number:k.number,seq:k.seq,data:k.data||{},accepted:!!k.accepted,date:dateOf(k.created_at),createdAt:k.created_at})),
     ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},
+    workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at})),
+    workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at})),
     hours:(rh.data||[]).map(h=>({id:h.id,worker:h.worker,date:h.date,from:String(h.time_from).slice(0,5),to:String(h.time_to).slice(0,5),brk:+h.break_min||0,clientId:h.client_id||"",note:h.note||"",who:h.author||"",createdAt:h.created_at})),
     reno:rc.data.map(r=>({id:r.id,name:r.name,phone:r.phone||"",email:r.email||"",address:r.address||"",city:r.city||"",desc:r.description||"",stage:r.stage||"kontakt",
       assigned:r.assigned_to||"",history:Array.isArray(r.history)?r.history:[],created:dateOf(r.created_at),createdAt:r.created_at,
@@ -712,7 +718,8 @@ async function loadAll(){
 let snap={},flushing=false,again=false;
 function rowsFromState(){
   syncDept();
-  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},reno_quotes:{},reno_hours:{},events:{},notes:{},calculations:{},contracts:{}};
+  const out={clients:{},client_finance:{},reno_clients:{},reno_finance:{},reno_quotes:{},reno_hours:{},reno_workers:{},events:{},notes:{},calculations:{},contracts:{}};
+  (S.workers||[]).forEach(w=>{if(!w.createdAt)w.createdAt=new Date().toISOString();out.reno_workers[w.id]={id:w.id,company_id:COMPANY,name:w.name,created_at:w.createdAt}});
   (S.hours||[]).forEach(h=>{if(!h.createdAt)h.createdAt=new Date().toISOString();out.reno_hours[h.id]={id:h.id,company_id:COMPANY,worker:h.worker,date:h.date,time_from:h.from,time_to:h.to,break_min:h.brk||0,client_id:h.clientId||null,note:h.note||null,author:h.who||null,created_at:h.createdAt}});
   (S.reno||[]).forEach(r=>{if(!r.createdAt)r.createdAt=new Date().toISOString();
     out.reno_clients[r.id]={id:r.id,company_id:COMPANY,name:r.name,phone:r.phone||null,email:r.email||null,address:r.address||null,city:r.city||null,description:r.desc||null,
@@ -746,11 +753,11 @@ async function flush(){
   flushing=true;setSync("Zapisuję…");
   try{
     const rows=rowsFromState();
-    for(const t of ["clients","client_finance","reno_clients","reno_finance","reno_quotes","reno_hours","events","notes","calculations","contracts"]){
+    for(const t of ["clients","client_finance","reno_clients","reno_finance","reno_quotes","reno_workers","reno_hours","events","notes","calculations","contracts"]){
       const changed=Object.keys(rows[t]).filter(id=>(snap[t]||{})[id]!==JSON.stringify(rows[t][id])).map(id=>rows[t][id]);
       if(changed.length){const {error}=await sb.from(t).upsert(changed);if(error)throw error;
         changed.forEach(r=>{(snap[t]=snap[t]||{})[r.id||r.client_id]=JSON.stringify(r)})}
-      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"||t==="reno_quotes"||t==="reno_hours"){
+      if(t==="events"||t==="notes"||t==="calculations"||t==="contracts"||t==="reno_clients"||t==="reno_finance"||t==="reno_quotes"||t==="reno_hours"||t==="reno_workers"){
         const gone=Object.keys(snap[t]||{}).filter(id=>!rows[t][id]);
         if(gone.length){const {error}=await sb.from(t).delete().in("id",gone);if(error)throw error;gone.forEach(id=>delete snap[t][id])}
       }
@@ -1242,73 +1249,116 @@ function renderNotes(){
     b.dataset.sure="1";b.textContent="Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},3000)});
 }
 
-/* ===================== GODZINY PRACY – lista obecności, dział Remonty (8.12.2026) ===================== */
+/* ===================== GODZINY PRACY – karty pracowników, dział Remonty (8–9.12.2026) ===================== */
+/* Pracownik = karta (tabela reno_workers). Wpisy godzin (reno_hours) łączą się z pracownikiem po imieniu (kolumna worker). */
 const tMin=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?+m[1]*60+ +m[2]:null};
 function hMin(h){const a=tMin(h.from),b=tMin(h.to);if(a==null||b==null)return 0;let m=b-a;if(m<0)m+=1440;return Math.max(0,m-(+h.brk||0))}
 const fmtH=m=>{const g=Math.floor(m/60),r=m%60;return g+" h"+(r?" "+String(r).padStart(2,"0")+" min":"")};
 const decH=m=>(Math.round(m/60*100)/100).toLocaleString("pl-PL");
+const hMonthName=m=>MONTHS[+m.slice(5)-1]+" "+m.slice(0,4);
+const hShift=(m,d)=>{const [y,mo]=m.split("-").map(Number);const x=new Date(y,mo-1+d,1);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")};
+const hDay=d=>DOW[parse(d).getDay()].slice(0,3)+" "+d.slice(8)+"."+d.slice(5,7);
+const hSite=id=>{const r=id&&reno(id);return r?r.name+(r.city?" ("+r.city+")":""):""};
+const sameName=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+/* pracownicy, którzy mają wpisy, a nie mają karty – dostają kartę automatycznie */
+function syncWorkers(){S.hours=S.hours||[];S.workers=S.workers||[];let add=false;
+  S.hours.forEach(h=>{if(!S.workers.some(w=>sameName(w.name,h.worker))){S.workers.push({id:uid(),name:h.worker});add=true}});
+  if(add&&HOURS_OK)save()}
+const dni=n=>n===1?"1 dzień":n+" dni";
+const workerHours=w=>S.hours.filter(h=>sameName(h.worker,w.name));
 function renderHours(){
   if(!HOURS_OK){app.innerHTML=`<div class="head"><h1>Godziny pracy</h1></div><p class="empty">Ta zakładka jeszcze nie działa – brakuje tabeli w bazie. Daj znać Claude.</p>`;return}
-  S.hours=S.hours||[];
+  syncWorkers();
   const m=ui.hMonth=ui.hMonth||TODAY.slice(0,7);
-  const ed=ui.hEdit?S.hours.find(h=>h.id===ui.hEdit):null;if(!ed)ui.hEdit=null;
-  const last=[...S.hours].sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))[0]||{};
-  const f=ed||{worker:"",date:ui.hDate||TODAY,from:ui.hFrom||last.from||"07:00",to:ui.hTo||last.to||"15:00",brk:ui.hBrk??(last.brk||0),clientId:ui.hCl??(last.clientId||""),note:""};
-  const names=[...new Set(S.hours.map(h=>h.worker))].sort((a,b)=>a.localeCompare(b,"pl"));
-  const inM=S.hours.filter(h=>h.date.slice(0,7)===m);
-  const list=inM.filter(h=>!ui.hWho||h.worker===ui.hWho).sort((a,b)=>b.date.localeCompare(a.date)||a.worker.localeCompare(b.worker,"pl")||a.from.localeCompare(b.from));
-  const sum={};inM.forEach(h=>{const s=sum[h.worker]=sum[h.worker]||{min:0,days:new Set()};s.min+=hMin(h);s.days.add(h.date)});
-  const total=inM.reduce((a,h)=>a+hMin(h),0);
-  const sites=S.reno.filter(r=>r.stage!=="archiwum"||r.id===f.clientId).sort((a,b)=>a.name.localeCompare(b.name,"pl"));
-  const site=id=>{const r=id&&reno(id);return r?r.name+(r.city?" ("+r.city+")":""):""};
-  const shift=d=>{const [y,mo]=m.split("-").map(Number);const x=new Date(y,mo-1+d,1);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")};
-  const mName=MONTHS[+m.slice(5)-1]+" "+m.slice(0,4);
+  const ws=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl"));
+  let total=0;
+  const cards=ws.map(w=>{const all=workerHours(w),inM=all.filter(h=>h.date.slice(0,7)===m),min=inM.reduce((a,h)=>a+hMin(h),0);total+=min;
+    const last=[...all].sort((a,b)=>(b.date+b.from).localeCompare(a.date+a.from))[0];
+    return `<button type="button" class="ccard wcard" data-wopen="${w.id}">
+      <div class="t">${esc(w.name)}</div>
+      <div class="wsum"><b>${fmtH(min)}</b><span>${dni(new Set(inM.map(h=>h.date)).size)} · ${MONTHS[+m.slice(5)-1]}</span></div>
+      <div class="s">${last?"Ostatnio: "+hDay(last.date)+" · "+last.from+"–"+last.to+(last.clientId&&reno(last.clientId)?" · "+esc(reno(last.clientId).name):""):"Brak wpisów – otwórz kartę i dodaj godziny"}</div></button>`}).join("");
   app.innerHTML=`
   <div class="head"><div><div class="eyebrow">Remonty i wykończenia · lista obecności</div><h1>Godziny pracy</h1></div>
-    <div class="tools" style="margin:0"><button type="button" class="btn sm" id="hPrev" aria-label="Poprzedni miesiąc">‹</button><b style="min-width:130px;text-align:center">${mName}</b><button type="button" class="btn sm" id="hNext" aria-label="Następny miesiąc">›</button></div></div>
-  <form class="newnote" id="hf">
-    <div class="hint">${ed?"<b>Poprawiasz wpis</b>":"Nowy wpis – pracownik, dzień i godziny. Kilku pracowników na tej samej budowie? Po zapisaniu zostaje dzień i godziny, wpisz tylko następne imię."}</div>
-    <div class="hgrid">
-      <div class="field"><label for="hw">Pracownik *</label><input id="hw" list="hwl" required autocomplete="off" value="${esc(f.worker)}" placeholder="Imię i nazwisko"><datalist id="hwl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist></div>
-      <div class="field"><label for="hd">Dzień *</label><input id="hd" type="date" required value="${f.date}"></div>
-      <div class="field"><label for="hfrom">Od *</label><input id="hfrom" type="time" required value="${f.from}"></div>
-      <div class="field"><label for="hto">Do *</label><input id="hto" type="time" required value="${f.to}"></div>
-      <div class="field"><label for="hc">Budowa / klient</label><select id="hc"><option value="">— bez przypisania —</option>${sites.map(r=>`<option value="${r.id}" ${r.id===f.clientId?"selected":""}>${esc(r.name)}${r.city?" ("+esc(r.city)+")":""}</option>`).join("")}</select></div>
-      <div class="field hwide"><label for="hn">Uwagi</label><input id="hn" autocomplete="off" value="${esc(f.note)}" placeholder="Np. dojazd, nadgodziny"></div>
-    </div>
-    <div class="r"><span class="hint">Razem: <b id="hcalc"></b></span>${ed?`<button type="button" class="btn sm" id="hCancel">Anuluj</button>`:""}<button class="btn dark" type="submit">${ed?"Zapisz zmiany":"Dodaj godziny"}</button></div>
-  </form>
-  <section class="panel"><header><h2>Podsumowanie · ${mName}</h2><span class="count">${fmtH(total)}</span></header>
-    ${Object.keys(sum).length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>Pracownik</th><th class="num">Dni</th><th class="num">Godziny</th><th class="num">W liczbach</th></tr></thead><tbody>
-    ${Object.keys(sum).sort((a,b)=>a.localeCompare(b,"pl")).map(n=>`<tr class="hrow ${ui.hWho===n?"on":""}" data-hw="${esc(n)}" title="Pokaż tylko tego pracownika"><td><b>${esc(n)}</b></td><td class="num">${sum[n].days.size}</td><td class="num"><b>${fmtH(sum[n].min)}</b></td><td class="num">${decH(sum[n].min)} h</td></tr>`).join("")}
-    <tr><td><b>Razem</b></td><td></td><td class="num"><b>${fmtH(total)}</b></td><td class="num">${decH(total)} h</td></tr></tbody></table></div>`:`<p class="empty">W tym miesiącu nie ma jeszcze wpisów.</p>`}
-  </section>
-  ${inM.length?`<section class="panel"><header><h2>Wpisy${ui.hWho?" · "+esc(ui.hWho):""}</h2>${ui.hWho?`<button type="button" class="btn sm" id="hAll">Pokaż wszystkich</button>`:`<span class="count">${list.length}</span>`}</header>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>Dzień</th><th>Pracownik</th><th>Od – do</th><th class="num">Godziny</th><th>Budowa</th><th>Uwagi</th><th></th></tr></thead><tbody>
-    ${list.map(h=>`<tr${h.id===ui.hEdit?' class="on"':""}><td>${DOW[parse(h.date).getDay()].slice(0,3)} ${h.date.slice(8)}.${h.date.slice(5,7)}</td><td>${esc(h.worker)}</td><td>${h.from} – ${h.to}</td><td class="num"><b>${fmtH(hMin(h))}</b></td><td>${esc(site(h.clientId))}</td><td>${esc(h.note)}</td>
-      <td><button type="button" class="btn sm" data-he="${h.id}">Popraw</button> <button type="button" class="btn sm danger" data-hx="${h.id}">Usuń</button></td></tr>`).join("")}
-    </tbody></table></div></section>`:""}`;
-  const calc=()=>{$("#hcalc").textContent=fmtH(hMin({from:$("#hfrom").value,to:$("#hto").value,brk:0}))};
-  ["#hfrom","#hto"].forEach(s=>$(s).addEventListener("input",calc));calc();
-  $("#hPrev").onclick=()=>{ui.hMonth=shift(-1);renderHours()};
-  $("#hNext").onclick=()=>{ui.hMonth=shift(1);renderHours()};
-  const ca=$("#hCancel");if(ca)ca.onclick=()=>{ui.hEdit=null;renderHours()};
-  const al=$("#hAll");if(al)al.onclick=()=>{ui.hWho="";renderHours()};
-  app.querySelectorAll("[data-hw]").forEach(r=>r.onclick=()=>{ui.hWho=ui.hWho===r.dataset.hw?"":r.dataset.hw;renderHours()});
-  app.querySelectorAll("[data-he]").forEach(b=>b.onclick=()=>{ui.hEdit=b.dataset.he;renderHours();window.scrollTo(0,0)});
-  app.querySelectorAll("[data-hx]").forEach(b=>b.onclick=()=>{
-    if(b.dataset.sure){S.hours=S.hours.filter(x=>x.id!==b.dataset.hx);if(ui.hEdit===b.dataset.hx)ui.hEdit=null;save();renderHours();toast("Wpis usunięty");return}
+    <div class="tools" style="margin:0"><button type="button" class="btn sm" id="hPrev" aria-label="Poprzedni miesiąc">‹</button><b style="min-width:130px;text-align:center">${hMonthName(m)}</b><button type="button" class="btn sm" id="hNext" aria-label="Następny miesiąc">›</button>
+    <button type="button" class="btn-gold" id="wNew">Nowy pracownik <span class="ar">+</span></button></div></div>
+  ${ws.length?`<div class="wgrid">${cards}</div>
+  <p class="hint" style="margin-top:14px">Razem w miesiącu (${hMonthName(m)}): <b>${fmtH(total)}</b> · ${decH(total)} h</p>`
+  :`<p class="empty">Nie ma jeszcze pracowników. Kliknij „Nowy pracownik”, wpisz imię, a potem w jego karcie dopisuj godziny.</p>`}`;
+  $("#hPrev").onclick=()=>{ui.hMonth=hShift(m,-1);renderHours()};
+  $("#hNext").onclick=()=>{ui.hMonth=hShift(m,1);renderHours()};
+  $("#wNew").onclick=newWorker;
+  app.querySelectorAll("[data-wopen]").forEach(b=>b.onclick=()=>{ui.hEdit=null;openWorker(b.dataset.wopen)});
+}
+function newWorker(){
+  const sc=openLayer(`<div class="modal" role="dialog" aria-label="Nowy pracownik">
+    <div class="mhead"><div><div class="eyebrow">Godziny pracy</div><h2>Nowy pracownik</h2></div><button class="x" data-close aria-label="Zamknij">×</button></div>
+    <form id="wf"><div class="mbody"><div class="field"><label for="wname">Imię (i nazwisko)</label><input id="wname" required autocomplete="off" placeholder="Np. Wiesiek"></div></div>
+    <div class="mfoot"><button type="button" class="btn" data-close>Anuluj</button><button class="btn dark" type="submit">Dodaj</button></div></form></div>`,true);
+  sc.querySelector("#wname").focus();
+  sc.querySelector("#wf").addEventListener("submit",ev=>{ev.preventDefault();const n=sc.querySelector("#wname").value.trim().replace(/\s+/g," ");if(!n)return;
+    const ex=S.workers.find(w=>sameName(w.name,n));if(ex){openWorker(ex.id);toast("Ten pracownik już jest – otwieram jego kartę");return}
+    const w={id:uid(),name:n};S.workers.push(w);save();renderHours();openWorker(w.id)});
+}
+function openWorker(id,keepScroll){
+  const w=S.workers.find(x=>x.id===id);if(!w)return;
+  const old=layer.querySelector(".drawer"),st=keepScroll&&old?old.scrollTop:0;
+  const m=ui.hMonth=ui.hMonth||TODAY.slice(0,7);
+  const all=workerHours(w);
+  const ed=ui.hEdit?all.find(h=>h.id===ui.hEdit):null;if(!ed)ui.hEdit=null;
+  const last=[...S.hours].sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""))[0]||{};
+  const f=ed||{date:ui.hDate||TODAY,from:ui.hFrom||last.from||"07:00",to:ui.hTo||last.to||"15:00",clientId:ui.hCl??(last.clientId||""),note:""};
+  const inM=all.filter(h=>h.date.slice(0,7)===m).sort((a,b)=>b.date.localeCompare(a.date)||a.from.localeCompare(b.from));
+  const min=inM.reduce((a,h)=>a+hMin(h),0);
+  const sites=S.reno.filter(r=>r.stage!=="archiwum"||r.id===f.clientId).sort((a,b)=>a.name.localeCompare(b.name,"pl"));
+  const sc=openLayer(`<aside class="drawer" role="dialog" aria-label="Karta pracownika">
+    <div class="mhead"><div style="min-width:0"><div class="eyebrow">Godziny pracy · pracownik</div><h2>${esc(w.name)}</h2></div>
+      <div class="mhact"><button type="button" class="btn sm" id="wRen">Zmień imię</button><button type="button" class="btn sm danger-out" id="wDel">Usuń</button><button class="x" data-close aria-label="Zamknij">×</button></div></div>
+    <div class="mbody">
+      <form class="contactbox" id="hf"><div class="eyebrow">${ed?"Poprawiasz wpis":"Dopisz dzień pracy"}</div>
+        <div class="hgrid">
+          <div class="field"><label for="hd">Dzień</label><input id="hd" type="date" required value="${f.date}"></div>
+          <div class="field"><label for="hfrom">Od</label><input id="hfrom" type="time" required value="${f.from}"></div>
+          <div class="field"><label for="hto">Do</label><input id="hto" type="time" required value="${f.to}"></div>
+          <div class="field hwide"><label for="hc">Budowa / klient</label><select id="hc"><option value="">— bez przypisania —</option>${sites.map(r=>`<option value="${r.id}" ${r.id===f.clientId?"selected":""}>${esc(r.name)}${r.city?" ("+esc(r.city)+")":""}</option>`).join("")}</select></div>
+          <div class="field hwide"><label for="hn">Uwagi</label><input id="hn" autocomplete="off" value="${esc(f.note)}" placeholder="Np. dojazd, nadgodziny"></div>
+        </div>
+        <div class="r" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap"><span class="hint">Razem: <b id="hcalc"></b></span>${ed?`<button type="button" class="btn sm" id="hCancel">Anuluj</button>`:""}<button class="btn dark" type="submit">${ed?"Zapisz zmiany":"Dodaj godziny"}</button></div>
+      </form>
+      <div class="wmonth"><button type="button" class="btn sm" id="wPrev" aria-label="Poprzedni miesiąc">‹</button><b>${hMonthName(m)}</b><button type="button" class="btn sm" id="wNext" aria-label="Następny miesiąc">›</button>
+        <span class="wtot">${fmtH(min)} · ${decH(min)} h · ${dni(new Set(inM.map(h=>h.date)).size)}</span></div>
+      ${inM.length?`<div class="wlist">${inM.map(h=>`<div class="wrow ${h.id===ui.hEdit?"on":""}">
+        <div><b>${hDay(h.date)}</b> · ${h.from}–${h.to} · <b>${fmtH(hMin(h))}</b>${h.clientId&&reno(h.clientId)?`<div class="s">${esc(hSite(h.clientId))}</div>`:""}${h.note?`<div class="s">${esc(h.note)}</div>`:""}</div>
+        <div class="wbtn"><button type="button" class="btn sm" data-he="${h.id}">Popraw</button><button type="button" class="btn sm danger" data-hx="${h.id}">Usuń</button></div></div>`).join("")}</div>`
+      :`<p class="empty">W tym miesiącu brak wpisów.</p>`}
+    </div></aside>`);
+  const dr=sc.querySelector(".drawer");if(st)dr.scrollTop=st;
+  const g=s=>sc.querySelector(s);
+  const calc=()=>{g("#hcalc").textContent=fmtH(hMin({from:g("#hfrom").value,to:g("#hto").value}))};
+  ["#hfrom","#hto"].forEach(s=>g(s).addEventListener("input",calc));calc();
+  const re=(k)=>{renderHours();openWorker(id,k)};
+  g("#wPrev").onclick=()=>{ui.hMonth=hShift(m,-1);re(true)};
+  g("#wNext").onclick=()=>{ui.hMonth=hShift(m,1);re(true)};
+  const ca=g("#hCancel");if(ca)ca.onclick=()=>{ui.hEdit=null;re()};
+  sc.querySelectorAll("[data-he]").forEach(b=>b.onclick=()=>{ui.hEdit=b.dataset.he;re()});
+  sc.querySelectorAll("[data-hx]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.sure){S.hours=S.hours.filter(x=>x.id!==b.dataset.hx);if(ui.hEdit===b.dataset.hx)ui.hEdit=null;save();re(true);toast("Wpis usunięty");return}
     b.dataset.sure="1";b.textContent="Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},3000)});
-  $("#hf").addEventListener("submit",ev=>{ev.preventDefault();
-    const v={worker:$("#hw").value.trim().replace(/\s+/g," "),date:$("#hd").value,from:$("#hfrom").value,to:$("#hto").value,brk:0,clientId:$("#hc").value,note:$("#hn").value.trim()};
-    if(!v.worker||!v.date||!v.from||!v.to){toast("Uzupełnij pracownika, dzień i godziny");return}
-    const same=names.find(n=>n.toLowerCase()===v.worker.toLowerCase());if(same)v.worker=same;
+  g("#wRen").onclick=()=>{const n=(prompt("Nowe imię pracownika:",w.name)||"").trim().replace(/\s+/g," ");if(!n||n===w.name)return;
+    if(S.workers.some(x=>x!==w&&sameName(x.name,n))){toast("Taki pracownik już jest");return}
+    all.forEach(h=>h.worker=n);w.name=n;save();re(true);toast("Zmieniono imię")};
+  g("#wDel").onclick=()=>{const b=g("#wDel");
+    if(b.dataset.sure){S.hours=S.hours.filter(h=>!sameName(h.worker,w.name));S.workers=S.workers.filter(x=>x!==w);save();close();renderHours();toast("Pracownik usunięty");return}
+    b.dataset.sure="1";b.textContent=all.length?"Usunąć z "+all.length+" wpisami?":"Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},4000)};
+  g("#hf").addEventListener("submit",ev=>{ev.preventDefault();
+    const v={worker:w.name,date:g("#hd").value,from:g("#hfrom").value,to:g("#hto").value,brk:0,clientId:g("#hc").value,note:g("#hn").value.trim()};
+    if(!v.date||!v.from||!v.to){toast("Uzupełnij dzień i godziny");return}
     if(!hMin(v)){toast("Sprawdź godziny – wychodzi 0 h");return}
     if(ed){Object.assign(ed,v);ui.hEdit=null;toast("Poprawiono")}
-    else{S.hours.push({id:uid(),who:S.me,...v});toast(v.worker+": "+fmtH(hMin(v)))}
-    ui.hDate=v.date;ui.hFrom=v.from;ui.hTo=v.to;ui.hBrk=v.brk;ui.hCl=v.clientId;
+    else{S.hours.push({id:uid(),who:S.me,...v});toast(w.name+": "+fmtH(hMin(v)))}
+    ui.hDate=v.date;ui.hFrom=v.from;ui.hTo=v.to;ui.hCl=v.clientId;
     if(v.date.slice(0,7)!==m)ui.hMonth=v.date.slice(0,7);
-    save();renderHours();if(!ed)$("#hw").focus()});
+    save();re(true)});
 }
 
 /* ===================== DZIAŁY: ekran wyboru + Remonty i wykończenia (4.12.2026) ===================== */
