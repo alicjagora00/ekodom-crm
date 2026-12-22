@@ -1324,41 +1324,35 @@ function splitTable(m){const {ws,T}=splitAll(m);if(!ws.length)return "";
   ${ws.map(([w,p])=>`<tr><td><b>${esc(w.name)}</b></td><td class="num">${v(p,"shared")}</td><td class="num">${minusZl(p.adv)}</td><td class="num">${v(p,"own")}</td><td class="num">${v(p,"partner")}</td><td class="num"><b>${v(p,"me")}</b></td></tr>`).join("")}
   <tr><td><b>Razem</b></td><td class="num"><b>${zlg(T.shared)}</b></td><td class="num"><b>${minusZl(T.adv)}</b></td><td class="num"><b>${zlg(T.own)}</b></td><td class="num"><b>${zlg(T.partner)}</b></td><td class="num"><b>${zlg(T.me)}</b></td></tr></tbody></table></div>
   <p class="hint" style="margin:8px 2px 0">Zaliczki odejmują się od wspólnych, reszta dzieli się po połowie. „Tylko moje” dochodzi do kwoty „Płacę ja”.${ws.some(([w,p])=>p.left<0)?" Minus przy wspólniku: ta osoba wzięła więcej zaliczek, niż ma wspólnych godzin, więc nadwyżka pokryła „tylko moje” i połowa z niej należy się wspólnikowi.":""}</p>`}
-function printPay(m){const wnd=window.open("","_blank");if(!wnd){toast("Przeglądarka zablokowała okno wydruku");return}
-  const det=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl")).map(w=>[w,payOf(w,m)]).filter(([w,p])=>p.advs.length).map(([w,p])=>`<p><b>${esc(w.name)}</b> – zaliczki: ${p.advs.map(a=>hDay(a.date)+" "+zlg(a.amount)+(a.note?" ("+esc(a.note)+")":"")).join(", ")}</p>`).join("");
-  wnd.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Wypłaty ${hMonthName(m)}</title><style>body{font-family:Roboto,Arial,sans-serif;color:#0F3424;margin:30px}h1{font-size:22px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}h2{font-size:17px;margin:26px 0 0}.paylines>div{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}.paynet{font-size:16px!important}th,td{border-bottom:1px solid #ccc;padding:7px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#555}.num{text-align:right}p{font-size:13px;margin:4px 0}</style></head><body>
-    <h1>Wypłaty pracowników – ${hMonthName(m)}</h1><div style="color:#555;font-size:13px">${esc(FIRM.name||"")} · remonty i wykończenia · wydruk ${human(TODAY)} ${TODAY.slice(0,4)}</div>${payTable(m,true)}${det}${splitTable(m)}<h2>Koszty według budów</h2>${siteTable(m)}<script>print()<\/script></body></html>`);wnd.document.close()}
-/* Rozliczenie do pokazania wspólnikowi (22.12.2026): TYLKO godziny wspólne, bez wzmianki o „tylko moje” */
-function printPartner(m){
-  const ws=splitAll(m).ws.filter(([w,p])=>p.sharedMin||p.adv);
-  if(!ws.length){toast("W tym miesiącu nie ma wspólnych godzin ani zaliczek");return}
+/* Wydruki = samo podsumowanie na 1 kartce, bez listy dni i budów (Alicja 22.12.2026).
+   boss=false: dla wspólnika – TYLKO wspólne, bez wzmianki o „tylko moje”; boss=true: dla szefa – wspólne + „tylko szef”. */
+function printSum(m,boss){
+  const ws=splitAll(m).ws.filter(([w,p])=>boss||p.sharedMin||p.adv);
+  if(!ws.length){toast("W tym miesiącu nie ma czego rozliczyć");return}
   const miss=ws.filter(([w,p])=>p.unknown).map(([w])=>w.name);
   if(miss.length){toast("Najpierw wpisz stawkę: "+miss.join(", "));return}
   const wnd=window.open("","_blank");if(!wnd){toast("Przeglądarka zablokowała okno wydruku");return}
-  const T={sharedMin:0,shared:0,adv:0,left:0,partner:0,mine:0};ws.forEach(([w,p])=>{for(const k in T)T[k]+=p[k]});
-  const sites=siteCosts(m).rows.filter(o=>!o.own);
-  const days=ws.flatMap(([w])=>workerHours(w).filter(h=>h.date.slice(0,7)===m&&!hOwn(h)).map(h=>[w,h])).sort((a,b)=>(a[1].date+a[1].from).localeCompare(b[1].date+b[1].from)||a[0].name.localeCompare(b[0].name,"pl"));
-  const advs=ws.flatMap(([w])=>payOf(w,m).advs.map(a=>[w,a])).sort((a,b)=>a[1].date.localeCompare(b[1].date));
-  wnd.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Rozliczenie wspólnych kosztów – ${hMonthName(m)}</title><style>
+  const T={min:0,sharedMin:0,shared:0,own:0,adv:0,left:0,partner:0,mine:0,me:0};ws.forEach(([w,p])=>{for(const k in T)T[k]+=p[k]});
+  const cols=boss?[["Wspólne",p=>zlg(p.shared)],["Zaliczki",p=>minusZl(p.adv)],["Płaci wspólnik",p=>zlg(p.partner)],["Szef: połowa wspólnych",p=>zlg(p.mine)],["Szef: tylko jego",p=>p.own?zlg(p.own):"—"],["Szef razem",p=>`<b>${zlg(p.me)}</b>`],["Do wypłaty",p=>`<b>${zlg(p.me+p.partner)}</b>`]]
+    :[["Godziny",p=>decH(p.sharedMin)+" h"],["Koszt",p=>zlg(p.shared)],["Zaliczki",p=>minusZl(p.adv)],["Płaci EkoDomProjekt",p=>zlg(p.mine)],["Płaci wspólnik",p=>`<b>${zlg(p.partner)}</b>`]];
+  const box=boss?[["Do wypłaty pracownikom",zlg(T.me+T.partner)],["Płaci wspólnik",zlg(T.partner)],["Płaci szef",zlg(T.me)]]
+    :[["Wspólny koszt",zlg(T.shared)],...(T.adv?[["Wypłacone zaliczki","− "+zlg(T.adv)]]:[]),["Płaci EkoDomProjekt",zlg(T.mine)],["Płaci wspólnik",zlg(T.partner)]];
+  const neg=ws.some(([w,p])=>p.left<0),title=boss?"Rozliczenie wypłat pracowników":"Rozliczenie wspólnych kosztów pracowników";
+  wnd.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>${title} – ${hMonthName(m)}</title><style>
     @page{size:A4;margin:15mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     body{font-family:Roboto,Arial,sans-serif;color:#10291E;margin:0 auto;padding:20px;max-width:800px;font-size:13px}@media print{body{padding:0;max-width:none}}
     .top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #C9A24C;padding-bottom:12px}.top img{width:190px}.top span{color:#555}
-    h1{font-size:24px;font-weight:400;color:#0F3424;margin:20px 0 2px}h2{font-size:16px;font-weight:400;color:#0F3424;margin:24px 0 6px;break-after:avoid}
-    .sum{display:flex;border:1px solid #D6E0D7;border-radius:4px;background:#F1F5EF;margin-top:16px}.sum div{flex:1;padding:12px 14px;border-left:1px solid #D6E0D7}.sum div:first-child{border-left:0}.sum b{display:block;font-size:22px;font-weight:400;color:#0F3424}
-    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #D6E0D7;padding:6px 7px;text-align:left}th{font-size:11px;font-weight:500;color:#555}.num{text-align:right;white-space:nowrap}tr{break-inside:avoid}.tot td{font-weight:700;border-bottom:0}
-    .foot{margin-top:22px;color:#555;font-size:11px}</style></head><body>
+    h1{font-size:24px;font-weight:400;color:#0F3424;margin:20px 0 2px}
+    .sum{display:flex;border:1px solid #D6E0D7;border-radius:4px;background:#F1F5EF;margin:16px 0 22px}.sum div{flex:1;padding:12px 14px;border-left:1px solid #D6E0D7}.sum div:first-child{border-left:0}.sum b{display:block;font-size:22px;font-weight:400;color:#0F3424}
+    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #D6E0D7;padding:8px 6px;text-align:left}th{font-size:11px;font-weight:500;color:#555;vertical-align:bottom}td.num{white-space:nowrap}.num{text-align:right}tr{break-inside:avoid}.tot td{font-weight:700;border-bottom:0}
+    .foot{margin-top:22px;color:#555;font-size:11px;line-height:1.5}</style></head><body>
     <div class="top"><img src="${DOC_FIRM.logo}" alt="EkoDomProjekt"><span>${human(TODAY)} ${TODAY.slice(0,4)}</span></div>
-    <h1>Rozliczenie wspólnych kosztów pracowników</h1><div>Remonty i wykończenia · ${hMonthName(m)}</div>
-    <div class="sum"><div>Wspólny koszt<b>${zlg(T.shared)}</b></div>${T.adv?`<div>Wypłacone zaliczki<b>− ${zlg(T.adv)}</b></div>`:""}<div>Płaci EkoDomProjekt<b>${zlg(T.mine)}</b></div><div>Płaci wspólnik<b>${zlg(T.partner)}</b></div></div>
-    <h2>Pracownicy</h2><table><thead><tr><th>Pracownik</th><th class="num">Godziny</th><th class="num">Stawka</th><th class="num">Koszt</th><th class="num">Zaliczki</th><th class="num">EkoDomProjekt</th><th class="num">Wspólnik</th></tr></thead><tbody>
-    ${ws.map(([w,p])=>`<tr><td>${esc(w.name)}</td><td class="num">${decH(p.sharedMin)} h</td><td class="num">${w.rate!=null?zlg(w.rate)+"/h":"—"}</td><td class="num">${zlg(p.shared)}</td><td class="num">${minusZl(p.adv)}</td><td class="num">${zlg(p.mine)}</td><td class="num">${zlg(p.partner)}</td></tr>`).join("")}
-    <tr class="tot"><td>Razem</td><td class="num">${decH(T.sharedMin)} h</td><td></td><td class="num">${zlg(T.shared)}</td><td class="num">${minusZl(T.adv)}</td><td class="num">${zlg(T.mine)}</td><td class="num">${zlg(T.partner)}</td></tr></tbody></table>
-    <h2>Budowy</h2><table><thead><tr><th>Budowa</th><th class="num">Godziny</th><th class="num">Koszt</th></tr></thead><tbody>
-    ${sites.map(o=>`<tr><td>${esc(o.name)}</td><td class="num">${decH(o.min)} h</td><td class="num">${zlg(o.cost)}</td></tr>`).join("")}</tbody></table>
-    ${advs.length?`<h2>Zaliczki</h2><table><thead><tr><th>Dzień</th><th>Pracownik</th><th class="num">Kwota</th></tr></thead><tbody>${advs.map(([w,a])=>`<tr><td>${hDay(a.date)}</td><td>${esc(w.name)}</td><td class="num">${zlg(a.amount)}</td></tr>`).join("")}</tbody></table>`:""}
-    <h2>Dni pracy</h2><table><thead><tr><th>Dzień</th><th>Pracownik</th><th>Budowa</th><th class="num">Od–do</th><th class="num">Godziny</th></tr></thead><tbody>
-    ${days.map(([w,h])=>`<tr><td>${hDay(h.date)}</td><td>${esc(w.name)}</td><td>${esc(hSite(h.clientId)||"—")}</td><td class="num">${h.from}–${h.to}</td><td class="num">${decH(hMin(h))} h</td></tr>`).join("")}</tbody></table>
-    <p class="foot">${T.adv?"Koszt = godziny × stawka. Zaliczki wypłacono ze wspólnej puli, więc odejmują się od kosztu, a reszta dzieli się po połowie."+(ws.some(([w,p])=>p.left<0)?" Kwota z minusem: zaliczki tej osoby są wyższe niż koszt jej wspólnych godzin, nadwyżka obniża sumę do zapłaty.":""):"Koszt = godziny × stawka, dzielony po połowie."}<br>${DOC_FIRM.name} · ${DOC_FIRM.street} · NIP ${DOC_FIRM.nip} · ${DOC_FIRM.phone} · ${DOC_FIRM.www}</p>
+    <h1>${title}</h1><div>Remonty i wykończenia · ${hMonthName(m)}</div>
+    <div class="sum">${box.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("")}</div>
+    <table><thead><tr><th>Pracownik</th>${cols.map(c=>`<th class="num">${c[0]}</th>`).join("")}</tr></thead><tbody>
+    ${ws.map(([w,p])=>`<tr><td>${esc(w.name)}</td>${cols.map(c=>`<td class="num">${c[1](p)}</td>`).join("")}</tr>`).join("")}
+    <tr class="tot"><td>Razem</td>${cols.map(c=>`<td class="num">${c[1](T)}</td>`).join("")}</tr></tbody></table>
+    <p class="foot">${T.adv?"Zaliczki wypłacono ze wspólnej puli: odejmują się od wspólnych kosztów, a reszta dzieli się po połowie.":"Wspólne koszty dzielą się po połowie."}${neg?" Kwota z minusem: zaliczki tej osoby są wyższe niż koszt jej wspólnych godzin, nadwyżka obniża sumę do zapłaty.":""}<br>${DOC_FIRM.name} · ${DOC_FIRM.street} · NIP ${DOC_FIRM.nip} · ${DOC_FIRM.phone} · ${DOC_FIRM.www}</p>
     <script>onload=()=>print()<\/script></body></html>`);wnd.document.close()}
 function renderHours(){
   if(!HOURS_OK){app.innerHTML=`<div class="head"><h1>Godziny pracy</h1></div><p class="empty">Ta zakładka jeszcze nie działa – brakuje tabeli w bazie. Daj znać Claude.</p>`;return}
@@ -1378,13 +1372,13 @@ function renderHours(){
     <button type="button" class="btn-gold" id="wNew">Nowy pracownik <span class="ar">+</span></button></div></div>
   ${ws.length?`<div class="wgrid">${cards}</div>
   <p class="hint" style="margin-top:14px">Razem w miesiącu (${hMonthName(m)}): <b>${fmtH(total)}</b> · ${decH(total)} h</p>
-  ${PAYV()?`<section class="panel" style="margin-top:18px"><header><h2>Wypłaty · ${hMonthName(m)}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="wPartner">PDF dla wspólnika</button><button type="button" class="btn sm" id="wPrint">Drukuj / PDF</button></div></header>
+  ${PAYV()?`<section class="panel" style="margin-top:18px"><header><h2>Wypłaty · ${hMonthName(m)}</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="wPartner">PDF dla wspólnika</button><button type="button" class="btn sm" id="wPrint">PDF dla szefa</button></div></header>
     ${payTable(m)}${splitTable(m)}<p class="hint" style="margin:8px 2px 0">Godziny × stawka za godzinę − zaliczki wzięte w tym miesiącu. Stawkę i zaliczki wpisujesz w karcie pracownika. Widzi tylko biuro i właściciel.</p></section>
   <section class="panel" style="margin-top:18px"><header><h2>Koszty według budów · ${hMonthName(m)}</h2></header>
     ${siteTable(m)}<p class="hint" style="margin:8px 2px 0">Kto płaci, wybierasz przy wpisywaniu godzin. Podpowiada się ustawienie z karty klienta (budowy). Zaliczki idą zawsze ze wspólnej puli.</p></section>`:""}`
   :`<p class="empty">Nie ma jeszcze pracowników. Kliknij „Nowy pracownik”, wpisz imię, a potem w jego karcie dopisuj godziny.</p>`}`;
-  const pp=$("#wPrint");if(pp)pp.onclick=()=>printPay(m);
-  const pw=$("#wPartner");if(pw)pw.onclick=()=>printPartner(m);
+  const pp=$("#wPrint");if(pp)pp.onclick=()=>printSum(m,true);
+  const pw=$("#wPartner");if(pw)pw.onclick=()=>printSum(m,false);
   $("#hPrev").onclick=()=>{ui.hMonth=hShift(m,-1);renderHours()};
   $("#hNext").onclick=()=>{ui.hMonth=hShift(m,1);renderHours()};
   $("#wNew").onclick=newWorker;
