@@ -1308,10 +1308,21 @@ function siteTable(m){const c=siteCosts(m);if(!c.rows.length)return `<p class="e
     <div><span>Płaci wspólnik</span><b>${zlg(half)}</b></div>
     <div class="paynet"><span>Płacę ja razem</span><b>${zlg(half+c.own.cost)}</b></div></div>
   ${c.noRate.length?`<p class="hint" style="margin:8px 2px 0;color:#B3261E">Koszt jest niepełny – brak stawki: ${esc(c.noRate.join(", "))}.</p>`:""}`}
+/* podział wypłaty jednej osoby: wspólne po połowie, „tylko moje” w całości po naszej stronie (przed odjęciem zaliczek) */
+function splitOf(w,m){const hs=workerHours(w).filter(h=>h.date.slice(0,7)===m),ownMin=hs.filter(hOwn).reduce((a,h)=>a+hMin(h),0),min=hs.reduce((a,h)=>a+hMin(h),0);
+  if(w.rate==null)return {ownMin,sharedMin:min-ownMin,own:null};
+  const c=n=>Math.round(n*100)/100,gross=c(min/60*w.rate),own=c(ownMin/60*w.rate),shared=c(gross-own),partner=c(shared/2);
+  return {ownMin,sharedMin:min-ownMin,own,shared,partner,me:c(gross-partner)}}
+function splitTable(m){const ws=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl")).map(w=>[w,splitOf(w,m)]).filter(([w,p])=>p.ownMin||p.sharedMin);if(!ws.length)return "";
+  const T={own:0,shared:0,partner:0,me:0};ws.forEach(([w,p])=>{for(const k in T)T[k]+=p[k]||0});
+  const v=(p,k)=>p.own==null?"—":zlg(p[k]),adv=ws.some(([w])=>payOf(w,m).adv);
+  return `<div class="tblwrap" style="margin-top:14px"><table class="tbl"><thead><tr><th>Kto ile płaci</th><th class="num">Wspólne</th><th class="num">Tylko moje</th><th class="num">Płaci wspólnik</th><th class="num">Płacę ja</th></tr></thead><tbody>
+  ${ws.map(([w,p])=>`<tr><td><b>${esc(w.name)}</b></td><td class="num">${v(p,"shared")}</td><td class="num">${v(p,"own")}</td><td class="num">${v(p,"partner")}</td><td class="num"><b>${v(p,"me")}</b></td></tr>`).join("")}
+  <tr><td><b>Razem</b></td><td class="num"><b>${zlg(T.shared)}</b></td><td class="num"><b>${zlg(T.own)}</b></td><td class="num"><b>${zlg(T.partner)}</b></td><td class="num"><b>${zlg(T.me)}</b></td></tr></tbody></table></div>${adv?`<p class="hint" style="margin:8px 2px 0">„Kto ile płaci” to kwoty za godziny, przed odjęciem zaliczek.</p>`:""}`}
 function printPay(m){const wnd=window.open("","_blank");if(!wnd){toast("Przeglądarka zablokowała okno wydruku");return}
   const det=[...S.workers].sort((a,b)=>a.name.localeCompare(b.name,"pl")).map(w=>[w,payOf(w,m)]).filter(([w,p])=>p.advs.length).map(([w,p])=>`<p><b>${esc(w.name)}</b> – zaliczki: ${p.advs.map(a=>hDay(a.date)+" "+zlg(a.amount)+(a.note?" ("+esc(a.note)+")":"")).join(", ")}</p>`).join("");
   wnd.document.write(`<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Wypłaty ${hMonthName(m)}</title><style>body{font-family:Roboto,Arial,sans-serif;color:#0F3424;margin:30px}h1{font-size:22px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}h2{font-size:17px;margin:26px 0 0}.paylines>div{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}.paynet{font-size:16px!important}th,td{border-bottom:1px solid #ccc;padding:7px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#555}.num{text-align:right}p{font-size:13px;margin:4px 0}</style></head><body>
-    <h1>Wypłaty pracowników – ${hMonthName(m)}</h1><div style="color:#555;font-size:13px">${esc(FIRM.name||"")} · remonty i wykończenia · wydruk ${human(TODAY)} ${TODAY.slice(0,4)}</div>${payTable(m,true)}${det}<h2>Koszty według budów</h2>${siteTable(m)}<script>print()<\/script></body></html>`);wnd.document.close()}
+    <h1>Wypłaty pracowników – ${hMonthName(m)}</h1><div style="color:#555;font-size:13px">${esc(FIRM.name||"")} · remonty i wykończenia · wydruk ${human(TODAY)} ${TODAY.slice(0,4)}</div>${payTable(m,true)}${det}${splitTable(m)}<h2>Koszty według budów</h2>${siteTable(m)}<script>print()<\/script></body></html>`);wnd.document.close()}
 function renderHours(){
   if(!HOURS_OK){app.innerHTML=`<div class="head"><h1>Godziny pracy</h1></div><p class="empty">Ta zakładka jeszcze nie działa – brakuje tabeli w bazie. Daj znać Claude.</p>`;return}
   syncWorkers();
@@ -1331,7 +1342,7 @@ function renderHours(){
   ${ws.length?`<div class="wgrid">${cards}</div>
   <p class="hint" style="margin-top:14px">Razem w miesiącu (${hMonthName(m)}): <b>${fmtH(total)}</b> · ${decH(total)} h</p>
   ${PAYV()?`<section class="panel" style="margin-top:18px"><header><h2>Wypłaty · ${hMonthName(m)}</h2><button type="button" class="btn sm" id="wPrint">Drukuj / PDF</button></header>
-    ${payTable(m)}<p class="hint" style="margin:8px 2px 0">Godziny × stawka za godzinę − zaliczki wzięte w tym miesiącu. Stawkę i zaliczki wpisujesz w karcie pracownika. Widzi tylko biuro i właściciel.</p></section>
+    ${payTable(m)}${splitTable(m)}<p class="hint" style="margin:8px 2px 0">Godziny × stawka za godzinę − zaliczki wzięte w tym miesiącu. Stawkę i zaliczki wpisujesz w karcie pracownika. Widzi tylko biuro i właściciel.</p></section>
   <section class="panel" style="margin-top:18px"><header><h2>Koszty według budów · ${hMonthName(m)}</h2></header>
     ${siteTable(m)}<p class="hint" style="margin:8px 2px 0">Kto płaci, wybierasz przy wpisywaniu godzin. Podpowiada się ustawienie z karty klienta (budowy). Zaliczki nie zmieniają podziału.</p></section>`:""}`
   :`<p class="empty">Nie ma jeszcze pracowników. Kliknij „Nowy pracownik”, wpisz imię, a potem w jego karcie dopisuj godziny.</p>`}`;
@@ -1391,6 +1402,11 @@ function openWorker(id,keepScroll){
           <div><span>Zaliczki w tym miesiącu</span><b>${p.adv?"− "+zlg(p.adv):"0 zł"}</b></div>
           <div class="paynet"><span>Do wypłaty</span><b>${p.net!=null?zlg(p.net):"—"}</b></div>
         </div>
+        ${(x=>x.own==null||!p.min?"":`<div class="paylines"><div><span><b>Kto ile płaci</b>${p.adv?" (za godziny, przed odjęciem zaliczek)":""}</span></div>
+          <div><span>Wspólne (${decH(x.sharedMin)} h)</span><b>${zlg(x.shared)}</b></div>
+          <div><span>Tylko moje (${decH(x.ownMin)} h)</span><b>${zlg(x.own)}</b></div>
+          <div><span>Płaci wspólnik</span><b>${zlg(x.partner)}</b></div>
+          <div class="paynet"><span>Płacę ja</span><b>${zlg(x.me)}</b></div></div>`)(splitOf(w,m))}
         ${p.advs.length?`<div class="wlist">${p.advs.map(a=>`<div class="wrow"><div><b>${hDay(a.date)}</b> · zaliczka <b>${zlg(a.amount)}</b>${a.note?`<div class="s">${esc(a.note)}</div>`:""}</div><div class="wbtn"><button type="button" class="btn sm danger" data-ax="${a.id}">Usuń</button></div></div>`).join("")}</div>`:""}
         <form id="af" class="hgrid">
           <div class="field"><label for="aamt">Zaliczka (zł)</label><input id="aamt" type="number" min="0" step="1" inputmode="decimal" required placeholder="np. 200"></div>
