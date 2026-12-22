@@ -703,7 +703,7 @@ async function loadAll(){
     ev:{klima:[],remonty:[]},nt:{klima:[],remonty:[]},
     workers:(rw.data||[]).map(w=>({id:w.id,name:w.name,createdAt:w.created_at,rate:(p=>p&&p.rate!=null?+p.rate:null)((wp.data||[]).find(p=>p.worker_id===w.id))})),
     advances:(ra.data||[]).map(a=>({id:a.id,workerId:a.worker_id,date:a.date,amount:+a.amount||0,note:a.note||"",who:a.author||"",createdAt:a.created_at})),
-    hours:(rh.data||[]).map(h=>({id:h.id,worker:h.worker,date:h.date,from:String(h.time_from).slice(0,5),to:String(h.time_to).slice(0,5),brk:+h.break_min||0,clientId:h.client_id||"",note:h.note||"",who:h.author||"",createdAt:h.created_at})),
+    hours:(rh.data||[]).map(h=>({id:h.id,worker:h.worker,date:h.date,from:String(h.time_from).slice(0,5),to:String(h.time_to).slice(0,5),brk:+h.break_min||0,own:h.own_cost??null,clientId:h.client_id||"",note:h.note||"",who:h.author||"",createdAt:h.created_at})),
     reno:rc.data.map(r=>({id:r.id,name:r.name,phone:r.phone||"",email:r.email||"",address:r.address||"",city:r.city||"",desc:r.description||"",stage:r.stage||"kontakt",
       assigned:r.assigned_to||"",history:Array.isArray(r.history)?r.history:[],created:dateOf(r.created_at),createdAt:r.created_at,
       amount:(f=>f&&f.amount!=null?+f.amount:null)(rf.data.find(f=>f.client_id===r.id)),own:!!(rf.data.find(f=>f.client_id===r.id)||{}).own_cost})),
@@ -726,7 +726,7 @@ function rowsFromState(){
   (S.workers||[]).forEach(w=>{if(!w.createdAt)w.createdAt=new Date().toISOString();out.reno_workers[w.id]={id:w.id,company_id:COMPANY,name:w.name,created_at:w.createdAt};
     if(canFin()&&PAY_OK&&w.rate!=null)out.reno_worker_pay[w.id]={worker_id:w.id,company_id:COMPANY,rate:w.rate}});
   if(canFin()&&PAY_OK)(S.advances||[]).forEach(a=>{if(!a.createdAt)a.createdAt=new Date().toISOString();out.reno_advances[a.id]={id:a.id,company_id:COMPANY,worker_id:a.workerId,date:a.date,amount:a.amount,note:a.note||null,author:a.who||null,created_at:a.createdAt}});
-  (S.hours||[]).forEach(h=>{if(!h.createdAt)h.createdAt=new Date().toISOString();out.reno_hours[h.id]={id:h.id,company_id:COMPANY,worker:h.worker,date:h.date,time_from:h.from,time_to:h.to,break_min:h.brk||0,client_id:h.clientId||null,note:h.note||null,author:h.who||null,created_at:h.createdAt}});
+  (S.hours||[]).forEach(h=>{if(!h.createdAt)h.createdAt=new Date().toISOString();out.reno_hours[h.id]={id:h.id,company_id:COMPANY,worker:h.worker,date:h.date,time_from:h.from,time_to:h.to,break_min:h.brk||0,own_cost:h.own??null,client_id:h.clientId||null,note:h.note||null,author:h.who||null,created_at:h.createdAt}});
   (S.reno||[]).forEach(r=>{if(!r.createdAt)r.createdAt=new Date().toISOString();
     out.reno_clients[r.id]={id:r.id,company_id:COMPANY,name:r.name,phone:r.phone||null,email:r.email||null,address:r.address||null,city:r.city||null,description:r.desc||null,
       stage:r.stage,assigned_to:r.assigned||null,history:r.history||[],created_at:r.createdAt};
@@ -1285,13 +1285,16 @@ function payTable(m,forPrint){const ws=[...S.workers].sort((a,b)=>a.name.localeC
   return `<div class="tblwrap"><table class="tbl"><thead><tr><th>Pracownik</th><th class="num">Godziny</th><th class="num">Stawka</th><th class="num">Za godziny</th><th class="num">Zaliczki</th><th class="num">Do wypłaty</th></tr></thead><tbody>
   ${ws.map(([w,p])=>`<tr${forPrint?"":` class="hrow" data-wopen="${w.id}"`}><td><b>${esc(w.name)}</b></td><td class="num">${decH(p.min)} h</td><td class="num">${w.rate!=null?zlg(w.rate)+"/h":forPrint?"—":`<span style="color:#B3261E">wpisz stawkę</span>`}</td><td class="num">${p.gross!=null?zlg(p.gross):"—"}</td><td class="num">${p.adv?"− "+zlg(p.adv):"—"}</td><td class="num"><b>${p.net!=null?zlg(p.net):"—"}</b></td></tr>`).join("")}
   <tr><td><b>Razem</b></td><td class="num"><b>${decH(T.min)} h</b></td><td></td><td class="num"><b>${zlg(T.gross)}</b></td><td class="num"><b>${T.adv?"− "+zlg(T.adv):"—"}</b></td><td class="num"><b>${zlg(T.net)}</b></td></tr></tbody></table></div>`}
+/* kto płaci za wpis godzin: wybór przy wpisie (reno_hours.own_cost), a gdy pusty (null) – ustawienie budowy */
+const siteOwn=id=>{const r=id&&reno(id);return !!(r&&r.own)};
+const hOwn=h=>h.own??siteOwn(h.clientId);
 /* Koszty według budów (22.12.2026): budowa „wspólna” = koszt po połowie ze wspólnikiem, „tylko moje” (reno_finance.own_cost) = całość po naszej stronie.
-   Zaliczki nie zmieniają podziału – to część tej samej pensji. Godziny bez budowy liczą się jako wspólne. */
+   Zaliczki nie zmieniają podziału – to część tej samej pensji. Ta sama budowa może mieć dwa wiersze (wspólne i tylko moje). */
 function siteCosts(m){const by={},noRate=new Set();
-  S.workers.forEach(w=>workerHours(w).filter(h=>h.date.slice(0,7)===m).forEach(h=>{const r=h.clientId&&reno(h.clientId),k=r?r.id:"";
-    const o=by[k]=by[k]||{name:r?hSite(r.id):"bez przypisania",none:!r,own:!!(r&&r.own),min:0,cost:0},n=hMin(h);
+  S.workers.forEach(w=>workerHours(w).filter(h=>h.date.slice(0,7)===m).forEach(h=>{const r=h.clientId&&reno(h.clientId),ow=hOwn(h),k=(r?r.id:"")+(ow?"|1":"");
+    const o=by[k]=by[k]||{name:r?hSite(r.id):"bez przypisania",none:!r,own:ow,min:0,cost:0},n=hMin(h);
     o.min+=n;if(w.rate!=null)o.cost+=n/60*w.rate;else noRate.add(w.name)}));
-  const rows=Object.values(by).sort((a,b)=>a.none-b.none||a.name.localeCompare(b.name,"pl"));
+  const rows=Object.values(by).sort((a,b)=>a.none-b.none||a.name.localeCompare(b.name,"pl")||a.own-b.own);
   const sum=f=>rows.filter(f).reduce((a,o)=>({min:a.min+o.min,cost:a.cost+o.cost}),{min:0,cost:0});
   return {rows,shared:sum(o=>!o.own),own:sum(o=>o.own),noRate:[...noRate]}}
 function siteTable(m){const c=siteCosts(m);if(!c.rows.length)return `<p class="empty">W tym miesiącu nie ma godzin.</p>`;
@@ -1330,7 +1333,7 @@ function renderHours(){
   ${PAYV()?`<section class="panel" style="margin-top:18px"><header><h2>Wypłaty · ${hMonthName(m)}</h2><button type="button" class="btn sm" id="wPrint">Drukuj / PDF</button></header>
     ${payTable(m)}<p class="hint" style="margin:8px 2px 0">Godziny × stawka za godzinę − zaliczki wzięte w tym miesiącu. Stawkę i zaliczki wpisujesz w karcie pracownika. Widzi tylko biuro i właściciel.</p></section>
   <section class="panel" style="margin-top:18px"><header><h2>Koszty według budów · ${hMonthName(m)}</h2></header>
-    ${siteTable(m)}<p class="hint" style="margin:8px 2px 0">Kto płaci, ustawiasz raz w karcie klienta (budowy), w części Finanse. Zaliczki nie zmieniają podziału. Godziny bez budowy liczą się jako wspólne.</p></section>`:""}`
+    ${siteTable(m)}<p class="hint" style="margin:8px 2px 0">Kto płaci, wybierasz przy wpisywaniu godzin. Podpowiada się ustawienie z karty klienta (budowy). Zaliczki nie zmieniają podziału.</p></section>`:""}`
   :`<p class="empty">Nie ma jeszcze pracowników. Kliknij „Nowy pracownik”, wpisz imię, a potem w jego karcie dopisuj godziny.</p>`}`;
   const pp=$("#wPrint");if(pp)pp.onclick=()=>printPay(m);
   $("#hPrev").onclick=()=>{ui.hMonth=hShift(m,-1);renderHours()};
@@ -1369,6 +1372,7 @@ function openWorker(id,keepScroll){
           <div class="field"><label for="hfrom">Od</label><input id="hfrom" type="time" required value="${f.from}"></div>
           <div class="field"><label for="hto">Do</label><input id="hto" type="time" required value="${f.to}"></div>
           <div class="field hwide"><label for="hc">Budowa / klient</label><select id="hc"><option value="">— bez przypisania —</option>${sites.map(r=>`<option value="${r.id}" ${r.id===f.clientId?"selected":""}>${esc(r.name)}${r.city?" ("+esc(r.city)+")":""}${PAYV()&&r.own?" – tylko moje":""}</option>`).join("")}</select></div>
+          ${PAYV()?`<div class="field hwide"><label>Kto płaci za te godziny</label><div class="gtabs"><button type="button" class="gtab" data-hown="">Wspólne ze wspólnikiem</button><button type="button" class="gtab" data-hown="1">Tylko moje</button></div></div>`:""}
           <div class="field hwide"><label for="hn">Uwagi</label><input id="hn" autocomplete="off" value="${esc(f.note)}" placeholder="Np. dojazd, nadgodziny"></div>
         </div>
         <div class="r" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap"><span class="hint">Razem: <b id="hcalc"></b></span>${ed?`<button type="button" class="btn sm" id="hCancel">Anuluj</button>`:""}<button class="btn dark" type="submit">${ed?"Zapisz zmiany":"Dodaj godziny"}</button></div>
@@ -1376,7 +1380,7 @@ function openWorker(id,keepScroll){
       <div class="wmonth"><button type="button" class="btn sm" id="wPrev" aria-label="Poprzedni miesiąc">‹</button><b>${hMonthName(m)}</b><button type="button" class="btn sm" id="wNext" aria-label="Następny miesiąc">›</button>
         <span class="wtot">${fmtH(min)} · ${decH(min)} h · ${dni(new Set(inM.map(h=>h.date)).size)}</span></div>
       ${inM.length?`<div class="wlist">${inM.map(h=>`<div class="wrow ${h.id===ui.hEdit?"on":""}">
-        <div><b>${hDay(h.date)}</b> · ${h.from}–${h.to} · <b>${fmtH(hMin(h))}</b>${h.clientId&&reno(h.clientId)?`<div class="s">${esc(hSite(h.clientId))}</div>`:""}${h.note?`<div class="s">${esc(h.note)}</div>`:""}</div>
+        <div><b>${hDay(h.date)}</b> · ${h.from}–${h.to} · <b>${fmtH(hMin(h))}</b>${h.clientId&&reno(h.clientId)?`<div class="s">${esc(hSite(h.clientId))}</div>`:""}${PAYV()&&hOwn(h)?`<div class="s"><b>tylko moje</b></div>`:""}${h.note?`<div class="s">${esc(h.note)}</div>`:""}</div>
         <div class="wbtn"><button type="button" class="btn sm" data-he="${h.id}">Popraw</button><button type="button" class="btn sm danger" data-hx="${h.id}">Usuń</button></div></div>`).join("")}</div>`
       :`<p class="empty">W tym miesiącu brak wpisów.</p>`}
       ${PAYV()?(p=>`<div class="contactbox paybox"><div class="eyebrow">Rozliczenie · ${hMonthName(m)} · widzi tylko biuro</div>
@@ -1422,8 +1426,14 @@ function openWorker(id,keepScroll){
   g("#wDel").onclick=()=>{const b=g("#wDel");
     if(b.dataset.sure){S.hours=S.hours.filter(h=>!sameName(h.worker,w.name));S.workers=S.workers.filter(x=>x!==w);S.advances=(S.advances||[]).filter(a=>a.workerId!==w.id);save();close();renderHours();toast("Pracownik usunięty");return}
     b.dataset.sure="1";b.textContent=all.length?"Usunąć z "+all.length+" wpisami?":"Na pewno?";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Usuń"}},4000)};
+  /* wybór „kto płaci”: podpowiada ustawienie budowy, można zmienić przy każdym wpisie */
+  let own=hOwn(f);
+  const showOwn=()=>sc.querySelectorAll("[data-hown]").forEach(b=>{const on=!!b.dataset.hown===own;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+  sc.querySelectorAll("[data-hown]").forEach(b=>b.onclick=()=>{own=!!b.dataset.hown;showOwn()});
+  g("#hc").addEventListener("change",()=>{own=siteOwn(g("#hc").value);showOwn()});showOwn();
   g("#hf").addEventListener("submit",ev=>{ev.preventDefault();
     const v={worker:w.name,date:g("#hd").value,from:g("#hfrom").value,to:g("#hto").value,brk:0,clientId:g("#hc").value,note:g("#hn").value.trim()};
+    if(PAYV())v.own=own===siteOwn(v.clientId)?null:own;
     if(!v.date||!v.from||!v.to){toast("Uzupełnij dzień i godziny");return}
     if(!hMin(v)){toast("Sprawdź godziny – wychodzi 0 h");return}
     if(ed){Object.assign(ed,v);ui.hEdit=null;toast("Poprawiono")}
